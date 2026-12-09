@@ -145,7 +145,8 @@ p.lede { font-size: 1.05rem; color: var(--text-secondary, #96a7c2); max-width: 7
   .pick-bar { margin-top: 30px; }
   .pick-head { display: block; }
   .pick-head h2 { margin: 0 0 4px; font: 700 clamp(20px, 2.4vw, 28px)/1.2 var(--ov-font, 'Inter', system-ui, sans-serif); letter-spacing: -.02em; }
-  .pick-row { display: flex; gap: 8px; overflow-x: auto; margin: 10px -16px 0; padding: 2px 16px 4px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  /* Every site filter in sight on a phone: the chips wrap (Codex's UI note #134, 12-08: clipped after "Communi…"). */
+  .pick-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 2px 0 4px; }
   .pick-row::-webkit-scrollbar { display: none; }
   .pick-row input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
   .pick-row label { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--border, #1f2d47); color: var(--text-secondary, #96a7c2); font-size: .9rem; font-weight: 650; white-space: nowrap; cursor: pointer; }

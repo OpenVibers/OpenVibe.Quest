@@ -90,7 +90,9 @@ const NOW = '2026-10-01T10:00:00.000Z';
             assert.ok(!r.text.includes('is-completed'), 'nobody is signed in, so no completed card');
             assert.ok(!r.text.includes('1/3 streams'), 'no personal progress is invented');
             assert.ok(!r.text.includes('Completed <time'), 'no completion date');
-            assert.ok(!/expir/i.test(r.text) && !r.text.includes('up to'), 'no expiry or up-to line');
+            // The page's words, not its inlined styles and scripts (12-10: Shared 4.388.0's CSS says "on up to two lines").
+            const words = r.text.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '');
+            assert.ok(!/expir/i.test(words) && !words.includes('up to'), 'no expiry or up-to line');
         });
 
         await check('signed in, the index shows the viewer\'s fraction, unit and completed card', async () => {

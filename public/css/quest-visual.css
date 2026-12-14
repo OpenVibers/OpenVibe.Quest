@@ -16,7 +16,7 @@
 .q-today-ring { position: relative; }
 .q-today-ring strong { margin-top: 10px; }
 .q-today-ring small { font-size: .75rem; color: var(--text-secondary, #b5c2d7); }
-.q-week-coins .ov-icon { color: var(--warning, #f4b45b); }
+.q-week-coins .ov-icon { color: var(--warning-text, var(--warning, #f4b45b)); }
 .q-log-columns { display: grid; gap: 26px; align-items: start; }
 .q-log-work, .q-log-badges { min-width: 0; }
 .q-section-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }

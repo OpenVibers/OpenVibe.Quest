@@ -9,7 +9,7 @@ const kit = require('openvibe-shared/kit');
 const catalog = require('../quests/catalog');
 const art = require('./badge-art');
 const icons = require('./quest-icons');
-const { html } = require('./html');
+const { html, raw } = require('./html');
 
 /**
  * What a quest pays, as one row of small chips (Opus, 2026-11-11: "turn the ugly badge text list into condensed icons"):
@@ -146,7 +146,8 @@ function stepLine(step, i, seen) {
     }
     const value = Math.min(seen.get(i) || 0, step.count);
     const text = fraction(value, step.count, unit);
-    return html`<li>${icons.plain(icons.topic(step.event_type, step.site), 20)}<span>${step.label}</span><span class="step-progress">${bar(value, step.count, text, step.label)}<span class="progress-count">${text}</span></span></li>`;
+    // A step that reached its count is checked, so its box agrees with "Completed" and 1/1 (12-16, UI note #1268).
+    return html`<li${value >= step.count ? raw(' class="is-done"') : ''}>${icons.plain(icons.topic(step.event_type, step.site), 20)}<span>${step.label}</span><span class="step-progress">${bar(value, step.count, text, step.label)}<span class="progress-count">${text}</span></span></li>`;
 }
 
 /**

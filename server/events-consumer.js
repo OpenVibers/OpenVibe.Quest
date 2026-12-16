@@ -17,6 +17,7 @@
  *   games.player.joined         a character entered a world                ('play a game')
  *   tools.job.created           a tool job was accepted                    ('use a tool')
  *   live.setup.task_completed   a streamer finished a go-live setup task   (the 'set up your channel' series)
+ *   views.milestone             an item crossed 10, 100, 1,000 or 10,000 real people ('real viewers')
  *
  * Which field carries the person, and what is ignored, is ./quests/apply.js.
  *

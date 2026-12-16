@@ -17,13 +17,13 @@ const TOPICS = Object.freeze({
     'mediahub.video.published': 'clapper', 'mediahub.picture.uploaded': 'camera',
     'meme.caption.created': 'pencil',
     'deals.vote.changed': 'thumbs-up', 'blog.post.published': 'pencil',
-    'games.world.published': 'globe',
+    'games.world.published': 'globe', 'views.milestone': 'eye',
 });
 const SITES = Object.freeze({
     'openvibe.live': 'live', 'openvibe.network': 'globe', 'openvibe.community': 'chat',
     'openvibe.chat': 'chat', 'openvibe.wiki': 'book-open', 'openvibe.tools': 'wrench',
     'openvibe.video': 'clapper', 'openvibe.pics': 'camera', 'openvibe.meme': 'pencil', 'openvibe.deals': 'tag',
-    'openvibe.blog': 'pencil', 'openvibe.games': 'game',
+    'openvibe.blog': 'pencil', 'openvibe.games': 'game', 'openvibe.media': 'media',
 });
 
 const safe = (name, fallback = 'quest') => available.has(name) ? name : fallback;

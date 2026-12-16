@@ -87,6 +87,13 @@ p.lede { font-size: 1.05rem; color: var(--text-secondary, #96a7c2); max-width: 7
 .quest.is-completed { opacity: .78; }
 .quest-earned { margin: 8px 0 0; font-size: .84rem; color: var(--text-secondary, #96a7c2); }
 .quest-earned time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A progress bar in the site's colours (12-16, UI note #1321: in dark the native empty track was a bright white line the
+   width of the box, much like a full bar). A muted track; the fill is the accent, and nothing until progress is made. */
+progress { -webkit-appearance: none; appearance: none; height: 6px; border: 0; border-radius: 999px; overflow: hidden; vertical-align: middle;
+    background: color-mix(in srgb, var(--text-muted, #7386a3) 26%, transparent); color: var(--accent, #788fff); }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { background: var(--accent, #788fff); border-radius: 999px; }
+progress::-moz-progress-bar { background: var(--accent, #788fff); border-radius: 999px; }
 .step-progress { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .step-progress progress { width: 64px; max-width: 32vw; }
 /* The terms on a quest page: plain list, the code's own words. */

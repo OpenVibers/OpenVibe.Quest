@@ -70,6 +70,8 @@ function personOf(event) {
         case 'mediahub.picture.uploaded': // payload.owner (contracts 0.196.0)
         case 'meme.caption.created':       // payload.owner (no caption text)
             return refUser(p.owner);
+        case 'views.milestone':            // payload.ref.creator (a usr_… string): the item's creator, never the service actor
+            return isUser(p.ref && p.ref.creator) ? p.ref.creator : null;
         default:
             // An app's own event (app quests, server/quests/app-quests.js): the actor, when the app published it
             // on_behalf_of a person; an app acting as itself is nobody.

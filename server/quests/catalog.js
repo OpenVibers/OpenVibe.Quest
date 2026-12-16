@@ -45,6 +45,7 @@ const SITES = Object.freeze({
     'openvibe.video': { name: 'OpenVibe.Video', what: 'videos you upload or record' },
     'openvibe.pics': { name: 'OpenVibe.Pics', what: 'pictures you share' },
     'openvibe.meme': { name: 'OpenVibe.Meme', what: 'memes and captions' },
+    'openvibe.media': { name: 'OpenVibe.Media', what: 'views of what you made, across OpenVibe' },
 });
 
 /**
@@ -64,6 +65,20 @@ const SERIES = Object.freeze({
 });
 
 const QUESTS = Object.freeze([
+    {
+        id: 'real-viewers',
+        site: 'openvibe.media',
+        title: 'Real viewers',
+        why: 'Real people, not bots: milestones as people watch what you made.',
+        steps: [
+            { event_type: 'views.milestone', count: 1, label: '10 people watched something you made', match: { milestone: 10 } },
+            { event_type: 'views.milestone', count: 1, label: '100 people watched something you made', match: { milestone: 100 } },
+            { event_type: 'views.milestone', count: 1, label: '1,000 people watched something you made', match: { milestone: 1000 } },
+            { event_type: 'views.milestone', count: 1, label: '10,000 people watched something you made', match: { milestone: 10000 } },
+        ],
+        reward: { badge: { id: 'real-viewers', name: 'Real Viewers' }, coins: 50 },
+        repeatable: false,
+    },
     {
         id: 'go-live',
         site: 'openvibe.live',
@@ -481,6 +496,7 @@ const EVENTS = Object.freeze([
     { event_type: 'mediahub.video.published', site: 'openvibe.video', what: 'A video a person uploaded or recorded is public and ready for the first time; the payload names the owner.' },
     { event_type: 'mediahub.picture.uploaded', site: 'openvibe.pics', what: 'A signed-in person uploaded a picture; the payload names the owner (and carries no link).' },
     { event_type: 'meme.caption.created', site: 'openvibe.meme', what: 'A signed-in person saved a public caption; the payload names the owner and caption id, without its content.' },
+    { event_type: 'views.milestone', site: 'openvibe.media', what: 'A creator\'s item crossed 10, 100, 1,000 or 10,000 real people; the payload names its creator and the milestone.' },
     { event_type: 'today.event.scheduled', site: 'openvibe.today', what: 'A person scheduled a stream or event; the envelope actor names the owner.' },
 ]);
 
@@ -544,6 +560,7 @@ const BADGE_ICONS = Object.freeze({
     'live-setup-panel-writer': 'columns', 'live-setup-followed': 'members', 'live-setup-mod-squad': 'shield',
     'live-setup-request-line': 'music', 'live-setup-rule-maker': 'gavel', 'live-setup-robot-wrangler': 'nodes',
     'live-setup-bot-host': 'server', 'live-setup-paste-author': 'file', 'live-setup-complete': 'star',
+    'real-viewers': 'eye',
 });
 
 /** The badge for a quest, by badge id (the public badge endpoint stores only the id). */

@@ -196,7 +196,7 @@ ${raw(`<${tag} id="daily-title" class="q-daily-title">`)}${daily.title}${raw(`</
             // The hero's picture is this site's own (2026-11-01): it drew the generic aura, the same on six homes.
             // The sites a quest is earned on circle the quest log, each linked.
             orbit: (() => {
-                const ICON = { 'openvibe.live': 'live', 'openvibe.network': 'network', 'openvibe.community': 'community', 'openvibe.chat': 'chat', 'openvibe.wiki': 'wiki', 'openvibe.games': 'games', 'openvibe.tools': 'tools', 'openvibe.space': 'space', 'openvibe.blog': 'blog', 'openvibe.deals': 'deals', 'openvibe.run': 'run', 'inventory.openvibe.network': 'inventory', 'openvibe.bot': 'bot', 'openvibe.video': 'video', 'openvibe.pics': 'pics' };
+                const ICON = { 'openvibe.live': 'live', 'openvibe.network': 'network', 'openvibe.community': 'community', 'openvibe.chat': 'chat', 'openvibe.wiki': 'wiki', 'openvibe.games': 'games', 'openvibe.tools': 'tools', 'openvibe.space': 'space', 'openvibe.blog': 'blog', 'openvibe.deals': 'deals', 'openvibe.run': 'run', 'inventory.openvibe.network': 'inventory', 'openvibe.bot': 'bot', 'openvibe.video': 'video', 'openvibe.pics': 'pics', 'openvibe.media': 'media' };
                 const sites = Object.entries(catalog.SITES).filter(([host]) => ICON[host]).map(([host, s]) => ({ icon: `ov:${ICON[host]}`, label: s.name.replace(/^OpenVibe\./, ''), href: `https://${host}/` }));
                 return { label: `Quests on ${siteCount} OpenVibe sites`, center: { title: 'Quest log', sub: `${siteCount} sites` }, inner: sites.slice(0, 6), outer: sites.slice(6) };
             })(),

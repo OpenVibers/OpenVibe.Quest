@@ -82,7 +82,7 @@ function createPageRoutes(ctx) {
     const eventsTable = ({ detailed = false } = {}) => table(
         detailed ? ['Event', 'From', 'What it means'] : ['Event', 'From'],
         catalog.EVENTS.map((e) => [
-            html`<code>${e.event_type}</code>`,
+            html`<code>${wrappableName(e.event_type)}</code>`,
             html`<a href="https://${e.site}">${siteName(e.site)}</a>`,
             ...(detailed ? [html`${e.what}${e.counted === false ? ' Nothing is stored for it.' : ''}`] : []),
         ]),

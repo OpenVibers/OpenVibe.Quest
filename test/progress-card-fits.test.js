@@ -15,4 +15,5 @@ const wrappableName = (name) => String(name).split('.').flatMap((part, i) => (i 
 assert.strictEqual(String(html`<span>${wrappableName('OpenVibe.Network')}</span>`), '<span>OpenVibe.<wbr>Network</span>');
 assert.strictEqual(String(html`<span>${wrappableName('a<b>.c')}</span>`), '<span>a&lt;b&gt;.<wbr>c</span>', 'each part is still escaped');
 assert.ok(pages.includes("const wrappableName = (name) => String(name).split('.').flatMap((part, i) => (i ? [raw('.<wbr>'), part] : [part]));"), 'the same helper as tested here');
+assert.ok(pages.includes('${wrappableName(e.event_type)}'), 'the event table lets an identifier break after a dot too');
 console.log('progress-card-fits: the quest log fits 320 px');

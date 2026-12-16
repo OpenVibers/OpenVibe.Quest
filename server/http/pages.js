@@ -40,6 +40,9 @@ const TAGLINE = 'Quests across the whole network.';
 const SUBJECT_RE = /^usr_[0-9A-HJKMNP-TV-Z]{26}$/;
 const siteName = (domain) => (catalog.SITES[domain] || {}).name || domain;
 
+/** Raw event types and match fields are for developers; the public step list stays in plain words. */
+const devDetails = (quest) => html`<details class="quest-dev"><summary>Developer details</summary><ul class="steps">${quest.steps.map((step) => html`<li><strong>${step.label}</strong> — ${step.count}× <code>${step.event_type}</code>${Object.entries(step.match || {}).map(([k, v]) => html` with <code>${k}</code> <code>${String(v)}</code>`)}</li>`)}</ul></details>`;
+
 /**
  * A quest page's meta description (≤ 160 characters): why it matters, where it happens, what it counts and its badge.
  * It was the "why" line alone ("An answer is worth more than a read."), which says nothing about the quest.
@@ -355,7 +358,8 @@ ${quest.why ? html`<p class="lede">${quest.why}</p>` : ''}
 <p class="muted">Made by an OpenVibe developer app (project <code>${quest.project_id}</code>)${quest.url ? html` · <a href="${quest.url}" rel="nofollow noopener">Where to do it</a>` : ''}.${quest.status === 'retired' ? ' Retired: it no longer counts.' : ''}</p>
 <p>${quests.stateChip(Boolean(completion), quest.status === 'retired')}</p>
 <h2>What it counts</h2>
-<ul class="steps">${quest.steps.map((step, i) => html`<li><strong>${step.label}</strong> — ${step.count}× <code>${step.event_type}</code>${(shown.get(i) || 0) >= step.count ? html` <span class="done">done</span>` : ''}</li>`)}</ul>
+<ul class="steps">${quest.steps.map((step, i) => html`<li><strong>${step.label}</strong> — ${step.count}×${(shown.get(i) || 0) >= step.count ? html` <span class="done">done</span>` : ''}</li>`)}</ul>
+${devDetails(quest)}
 ${mine ? html`<h2>Your progress</h2>
 ${quest.steps.map((step, i) => quests.progress(step.label, shown.get(i) || 0, step.count, quests.unitOf(step)))}` : ''}
 <h2>The reward</h2>
@@ -398,7 +402,8 @@ ${completion ? html`<div class="notice ok" role="status">Completed on <strong><t
 <p class="muted">On <a href="https://${quest.site}">${siteName(quest.site)}</a>${quest.series && catalog.SERIES[quest.series] ? html`, in <a href="/series/${quest.series}">${catalog.SERIES[quest.series].title}</a>` : ''}.</p>
 <p>${quests.stateChip(Boolean(state && state.completion))}</p>
 <h2>What it counts</h2>
-<ul class="steps">${quest.steps.map((step, i) => html`<li><strong>${step.label}</strong> — ${step.count}× <code>${step.event_type}</code>${Object.entries(step.match || {}).map(([k, v]) => html` with <code>${k}</code> <code>${String(v)}</code>`)}${seen && (seen.get(i) || 0) >= step.count ? html` <span class="done">done</span>` : ''}</li>`)}</ul>
+<ul class="steps">${quest.steps.map((step, i) => html`<li><strong>${step.label}</strong> — ${step.count}×${seen && (seen.get(i) || 0) >= step.count ? html` <span class="done">done</span>` : ''}</li>`)}</ul>
+${devDetails(quest)}
 ${state ? html`<h2>Your progress</h2>
 ${quest.steps.map((step, i) => quests.progress(step.label, seen.get(i) || 0, step.count, quests.unitOf(step)))}` : ''}
 <h2>The reward</h2>

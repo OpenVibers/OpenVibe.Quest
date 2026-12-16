@@ -22,7 +22,8 @@
 .q-section-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .q-section-head h2 { margin: 0; font-size: 1.38rem; letter-spacing: -.025em; }
 .q-section-head > span { flex: none; padding: 4px 9px; border: 1px solid var(--q-line); border-radius: 100px; color: var(--text-secondary, #afbdd2); font-size: .75rem; }
-.q-progress-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+/* minmax(0, 1fr): an auto column grows to a card's minimum width, past a 320 px screen (UI note #1435). */
+.q-progress-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .q-progress-card { padding: 17px; border: 1px solid var(--q-line); border-radius: 21px; background: var(--bg-card, #141c2d); box-shadow: 0 14px 30px -28px #000b; transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease; }
 .q-progress-card:hover { transform: translateY(-3px); border-color: var(--accent, #7890ff); box-shadow: 0 19px 36px -28px var(--accent, #7890ff); }
 .q-progress-head { display: flex; align-items: center; gap: 11px; }

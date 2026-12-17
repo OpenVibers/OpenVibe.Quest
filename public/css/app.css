@@ -311,3 +311,6 @@ progress::-moz-progress-bar { background: var(--accent, #788fff); border-radius:
 @media (max-width: 640px) { .page { padding-top: 8px; } }
 
 td[data-label="Event"] code { overflow-wrap: normal; }
+
+/* Task 88 (12-16): daily quest action rows show a keyboard focus ring (#2100). */
+.q-daily-steps a:focus-visible { outline: 2px solid var(--accent, #678cff); outline-offset: 2px; }

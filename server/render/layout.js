@@ -15,6 +15,7 @@ const path = require('path');
 const appIcon = require('openvibe-shared/app-icon');
 const frame = require('openvibe-shared/frame');
 const shell = require('openvibe-shared/shell');
+const seo = require('openvibe-shared/seo');
 const cache = require('openvibe-shared/cache-policy');
 const { html, raw, esc } = require('./html');
 
@@ -94,6 +95,7 @@ function renderPage(o) {
         footer,
         head: `<meta name="referrer" content="${o.noReferrer ? 'no-referrer' : 'strict-origin-when-cross-origin'}">
 ${appIcon.headTags({ site: 'quest' })}
+${seo.feedLinkTags({ rss: '/feed.xml', atom: '/feed.atom', title: 'OpenVibe.Quest: new public quests' })}
 <link rel="stylesheet" href="${asset('css/app.css')}">
 ${(o.localStyles || []).map((rel) => `<link rel="stylesheet" href="${esc(asset(rel))}">`).join('\n')}
 <!-- The shared showcase stylesheet on every page, not only the home: inner pages use its buttons (sc-btn), and without it a sign-in button drew as a bare link (phone sweep, 2026-11-01). It is scoped to its own sc- classes. -->

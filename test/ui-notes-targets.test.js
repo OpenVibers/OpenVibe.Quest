@@ -8,5 +8,5 @@ const css = fs.readFileSync(path.join(root, 'public/css/quest-visual.css'), 'utf
 assert.match(pages, /Developer details/);
 assert.ok(!pages.includes('(<code>quest_event_inbox</code>)'));
 assert.match(pages, /const devDetails = \(quest\)/);
-assert.match(css, /\.ovk-tabs \{ flex-wrap: wrap; overflow: visible; height: auto; \}/);
+assert.ok(!/\.ovk-tabs \{ flex-wrap: wrap; overflow: visible; height: auto; \}/.test(css), 'the tab row relies on openvibe-shared 4.459.0');
 console.log('quest ui-notes-targets: pass');

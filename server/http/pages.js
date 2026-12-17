@@ -41,7 +41,7 @@ const SUBJECT_RE = /^usr_[0-9A-HJKMNP-TV-Z]{26}$/;
 const siteName = (domain) => (catalog.SITES[domain] || {}).name || domain;
 
 /** Raw event types and match fields are for developers; the public step list stays in plain words. */
-const devDetails = (quest) => html`<details class="quest-dev"><summary>Developer details</summary><ul class="steps">${quest.steps.map((step) => html`<li><strong>${step.label}</strong> — ${step.count}× <code>${step.event_type}</code>${Object.entries(step.match || {}).map(([k, v]) => html` with <code>${k}</code> <code>${String(v)}</code>`)}</li>`)}</ul></details>`;
+const devDetails = (quest) => html`<details class="quest-dev"><summary>Developer details</summary><p>Delivered to <code>quest_event_inbox</code> (one receipt per event).</p><ul class="steps">${quest.steps.map((step) => html`<li><strong>${step.label}</strong> — ${step.count}× <code>${step.event_type}</code>${Object.entries(step.match || {}).map(([k, v]) => html` with <code>${k}</code> <code>${String(v)}</code>`)}</li>`)}</ul></details>`;
 
 /**
  * A quest page's meta description (≤ 160 characters): why it matters, where it happens, what it counts and its badge.
@@ -203,9 +203,9 @@ ${raw(`<${tag} id="daily-title" class="q-daily-title">`)}${daily.title}${raw(`</
                 const sites = Object.entries(catalog.SITES).filter(([host]) => ICON[host]).map(([host, s]) => ({ icon: `ov:${ICON[host]}`, label: s.name.replace(/^OpenVibe\./, ''), href: `https://${host}/` }));
                 return { label: `Quests on ${siteCount} OpenVibe sites`, center: { title: 'Quest log', sub: `${siteCount} sites` }, inner: sites.slice(0, 6), outer: sites.slice(6) };
             })(),
-            title: 'Earn badges',
-            accent: 'for what you already do on OpenVibe.',
-            lede: `Go live, post in the forum, publish a world: every quest you finish on any of ${siteCount} OpenVibe sites earns a badge${coinsUi.coinsEnabled ? ' and OpenCoins' : ''}. One quest log follows you everywhere.`,
+            title: 'Complete daily tasks across OpenVibe',
+            accent: coinsUi.coinsEnabled ? 'to earn badges and OpenCoins in one quest log.' : 'to earn badges in one quest log.',
+            lede: `Go live, post in the forum, publish a world: every quest you finish on any of ${siteCount} OpenVibe sites earns a badge${coinsUi.coinsEnabled ? ' and OpenCoins' : ''}.`,
             actions: signedIn(req)
                 ? [{ label: 'Your quest log', href: '/me', primary: true, icon: 'ov:quest' }, { label: 'Browse quests', href: '/quests', icon: 'ov:search' }]
                 : [{ label: 'Start earning', href: '/auth/login?next=%2Fme', primary: true, icon: 'ov:quest' }, { label: 'Browse quests', href: '/quests', icon: 'ov:search' }],

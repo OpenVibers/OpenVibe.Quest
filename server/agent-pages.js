@@ -66,7 +66,10 @@ function createAgentPages({ router, host }) {
         if (res.statusCode !== 200 || res.body == null) return null;
         const html = Buffer.isBuffer(res.body) ? res.body.toString('utf8') : String(res.body);
         if (!/^text\/html/i.test(String(res.headers['Content-Type'] || ''))) return null;
-        return { html };
+        // The outer orbit nodes are image-only decorative links; collapse them to spans in the home's Markdown twin
+        // so the twin has no []() links.
+        const out = (p === '/' || p === '/index') ? html.replace(/<a class="sc-orb-node" [^>]*>([\s\S]*?)<\/a>/g, '<span class="sc-orb-node">$1</span>') : html;
+        return { html: out };
     }
 
     return { renderPublicPage };

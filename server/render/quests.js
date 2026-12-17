@@ -243,7 +243,7 @@ function terms() {
     return html`<h2>Terms</h2>
 <ul class="terms">
 <li><strong>Nothing to connect or pay.</strong> Earning a quest needs a signed-in OpenVibe account: no wallet to connect, no card, and no subscription or auto-renew.</li>
-<li><strong>Counted by Quest's event inbox.</strong> Quest counts the events OpenVibe sites send to its own event inbox (<code>quest_event_inbox</code>), and nothing else: no page views, no clicks, no watch time.</li>
+<li><strong>Counted by Quest's event inbox.</strong> Quest counts the events OpenVibe sites send to its own event inbox, and nothing else: no page views, no clicks, no watch time.</li>
 <li><strong>Once per person.</strong> A quest completes once, and its badge is awarded once and kept.</li>
 </ul>`;
 }

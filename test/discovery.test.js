@@ -57,6 +57,15 @@ const PRIVATE = ['/auth/', '/api/'];
             for (const p of ['/auth/']) assert.ok(!r.text.includes(`https://openvibe.quest${p}`), `private path in llms.txt: ${p}`);
         });
 
+        await check('the home Markdown twin has no empty links and leads with the daily-task action', async () => {
+            const r = await t.get('/index.md');
+            assert.strictEqual(r.status, 200);
+            assert.match(r.headers.get('content-type') || '', /^text\/markdown/);
+            assert.ok(!/\[\]\(/.test(r.text), 'no unlabeled []() links from decorative orbit art');
+            assert.ok(r.text.includes('[Live](https://openvibe.live/)'), 'named site links remain');
+            assert.match(r.text, /Complete daily tasks across OpenVibe to earn badges in one quest log\./);
+        });
+
         await check('llms-full.txt: 200 text/plain, the site title, and every page the sitemap lists', async () => {
             const r = await t.get('/llms-full.txt');
             assert.strictEqual(r.status, 200);

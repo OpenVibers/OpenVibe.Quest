@@ -7,6 +7,7 @@
  *
  * The product extends PAGE_TEXT and publicPages() with its own pages; the routes and headers here stay.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const seo = require('openvibe-shared/seo');
@@ -88,6 +89,7 @@ function createDiscoveryRoutes(ctx) {
             ],
             optional: [
                 { title: 'Sitemap', url: abs('/sitemap.xml') },
+                { title: 'Feeds', url: abs('/feed.xml'), note: `RSS and Atom (${abs('/feed.atom')}) for new public quests` },
                 { title: 'Full text for language models', url: abs('/llms-full.txt') },
                 { title: 'Release metadata (JSON)', url: abs('/release.json') },
                 { title: 'OpenVibe.Network', url: 'https://openvibe.network', note: 'accounts, apps and grants' },
@@ -113,6 +115,56 @@ function createDiscoveryRoutes(ctx) {
         const urls = publicPages().map((e) => ({ loc: abs(e.path), ...(lastmod ? { lastmod } : {}), changefreq: e.changefreq, priority: e.priority }));
         res.type('application/xml').set('Cache-Control', TEXT).send(seo.sitemapXml(urls));
     });
+
+    // New public quests: active production app quests and the first-party catalog, through seo.feedXml.
+    const catalogDay = siteUpdated();
+    const catalogDate = catalogDay ? `${catalogDay}T00:00:00.000Z` : undefined;
+    async function feedItems() {
+        const appList = ctx.appQuests ? await ctx.appQuests.listed(100).catch(() => []) : [];
+        const apps = appList.filter((q) => q && q.env === 'production' && q.status === 'active').slice(0, 50).map((q) => {
+            const created = q.created_at || q.updated_at || catalogDate;
+            const updated = q.updated_at || q.created_at || catalogDate;
+            return {
+                title: String(q.title || 'App quest'),
+                link: abs(`/apps/quests/${encodeURIComponent(q.id)}`),
+                guid: `urn:openvibe.quest:${q.id}`,
+                description: String(q.why || `A quest made by an OpenVibe app: earn the ${q.reward && q.reward.badge ? q.reward.badge.name : q.id} badge.`).replace(/\s+/g, ' ').trim().slice(0, 500),
+                ...(created ? { published: created } : {}),
+                ...(updated ? { updated } : {}),
+                ...(q.app ? { author: String(q.app) } : {}),
+            };
+        });
+        const catalogItems = catalog.all().map((q) => ({
+            title: q.title,
+            link: abs(`/quests/${encodeURIComponent(q.id)}`),
+            guid: `urn:openvibe.quest:${q.id}`,
+            description: `${q.why} On ${(catalog.SITES[q.site] || {}).name || q.site}. Reward: the ${q.reward.badge.name} badge.`.replace(/\s+/g, ' ').trim().slice(0, 500),
+            ...(catalogDate ? { published: catalogDate, updated: catalogDate } : {}),
+        }));
+        return [...apps, ...catalogItems].slice(0, 50);
+    }
+    const sendFeed = (req, res, format) => {
+        void (async () => {
+            const items = await feedItems();
+            const xml = seo.feedXml({
+                title: 'OpenVibe.Quest: new public quests',
+                link: abs('/quests'),
+                description: 'New public quests on OpenVibe.Quest: what each one counts and the badge it pays.',
+                language: 'en',
+                selfUrl: abs(format === 'rss' ? '/feed.xml' : '/feed.atom'),
+                items,
+            }, { format });
+            const etag = `"${crypto.createHash('sha256').update(xml).digest('hex').slice(0, 32)}"`;
+            res.type(format === 'rss' ? 'application/rss+xml' : 'application/atom+xml').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
+            const inm = req.headers && req.headers['if-none-match'];
+            if (inm && String(inm).split(',').some((t) => t.trim() === etag || t.trim() === `W/${etag}`)) return res.status(304).end();
+            return res.send(xml);
+        })().catch(() => {
+            if (!res.headersSent) res.status(503).type('text/plain').send('Feeds are unavailable right now.');
+        });
+    };
+    r.get('/feed.xml', (req, res) => sendFeed(req, res, 'rss'));
+    r.get('/feed.atom', (req, res) => sendFeed(req, res, 'atom'));
 
     return r;
 }

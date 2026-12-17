@@ -33,6 +33,7 @@ function asQuest(row) {
     return {
         id: row.id, site: null, app: true, project_id: row.project_id, env: row.env, title: row.title, why: row.why || '',
         steps: parse(row.steps, []), url: row.url || null, status: row.status,
+        created_at: row.created_at || null, updated_at: row.updated_at || null,
         reward: { badge: { id: row.id, name: row.badge_name }, coins: 0 },
         repeatable: false,
     };

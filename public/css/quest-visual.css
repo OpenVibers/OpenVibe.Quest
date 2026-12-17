@@ -111,7 +111,3 @@
 .q-today-ring strong { display: flex; align-items: baseline; justify-content: center; padding-top: 18px; box-sizing: border-box; }
 .q-badge-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; }
 .q-badge-name { overflow-wrap: break-word; }
-
-@media (max-width: 1024px) {
-    .ovk-tabs { flex-wrap: wrap; overflow: visible; height: auto; }
-}

@@ -69,9 +69,10 @@ const NOW = '2026-10-01T10:00:00.000Z';
 
         await check('a quest page states its terms, only what the code does', () => {
             const terms = render(renderQuests.terms());
-            for (const line of ['no wallet to connect', 'no card', 'no subscription or auto-renew', 'quest_event_inbox', 'no page views, no clicks, no watch time']) {
+            for (const line of ['no wallet to connect', 'no card', 'no subscription or auto-renew', 'no page views, no clicks, no watch time']) {
                 assert.ok(terms.includes(line), line);
             }
+            assert.ok(!terms.includes('quest_event_inbox'), 'technical inbox detail stays in Developer details, not public terms');
             assert.ok(!/expir/i.test(terms), 'no expiry claim: there is no expiry column');
             assert.ok(!terms.includes('up to'), 'never an up-to figure');
         });

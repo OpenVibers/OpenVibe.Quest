@@ -194,7 +194,7 @@ async function createApp(opts = {}) {
             render: require('./agent-pages').createAgentPages({ router: pageRoutes, host: new URL(config.baseUrl).hostname }).renderPublicPage,
         });
         app.use((req, res, next) => {
-            if (req.path === '/.well-known/agent.json') return agentRouter(req, res, next);
+            if (['/.well-known/agent.json', '/.well-known/mcp.json', '/.well-known/mcp'].includes(req.path)) return agentRouter(req, res, next);
             const p = String(req.path || '');
             if (p.endsWith('.md') || (req.query && req.query.format === 'markdown')
                 || req.accepts(['html', 'text/markdown']) === 'text/markdown') return agentRouter(req, res, next);

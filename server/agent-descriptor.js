@@ -7,6 +7,7 @@ module.exports = {
     home: 'https://openvibe.quest', api: '/api/v1',
     docs: 'https://openvibe.quest/how-it-works',
     openapi: '/openapi.json',
+    mcp: { transport: 'streamable-http', url: 'https://openvibe.services/mcp' },
     policy: {
         auth: ['none', 'bearer', 'Network OIDC'],
         rateLimit: 'The API is rate limited per caller; the limits are per address and per account.',

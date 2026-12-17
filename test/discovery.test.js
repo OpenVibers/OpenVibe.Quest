@@ -42,7 +42,28 @@ const PRIVATE = ['/auth/', '/api/'];
             for (const p of PRIVATE) assert.ok(!r.text.includes(`https://openvibe.quest${p}`), `private path in sitemap: ${p}`);
         });
 
-        await check('llms.txt: 200 text/plain, real links, nothing private', async () => {
+        await check('agent descriptor and MCP card expose the network MCP server', async () => {
+            const agent = await t.get('/.well-known/agent.json');
+            assert.strictEqual(agent.status, 200);
+            assert.match(agent.headers.get('content-type') || '', /^application\/json/);
+            const card = agent.json();
+            assert.strictEqual(card.id, 'quest');
+            assert.strictEqual(card.mcp.url, 'https://openvibe.services/mcp');
+            assert.strictEqual(card.mcp.transport, 'streamable-http');
+            assert.strictEqual(card.llms, 'https://openvibe.quest/llms.txt');
+            const mcp = await t.get('/.well-known/mcp.json');
+            assert.strictEqual(mcp.status, 200);
+            assert.match(mcp.headers.get('content-type') || '', /^application\/json/);
+            assert.strictEqual(mcp.headers.get('access-control-allow-origin'), '*');
+            const body = mcp.json();
+            assert.strictEqual(body.site, 'openvibe.quest');
+            assert.ok(body.servers.some((s) => s.url === 'https://openvibe.services/mcp' && s.transport === 'streamable-http'), 'network MCP server listed');
+            assert.strictEqual(body.agentCard, 'https://openvibe.quest/.well-known/agent.json');
+            const head = await t.get('/.well-known/mcp.json', { method: 'HEAD' });
+            assert.strictEqual(head.status, 200);
+        });
+
+        await check('llms.txt: 200 text/plain, real links, command line and agent links, nothing private', async () => {
             const r = await t.get('/llms.txt');
             assert.strictEqual(r.status, 200);
             assert.match(r.headers.get('content-type'), /^text\/plain/);
@@ -54,6 +75,15 @@ const PRIVATE = ['/auth/', '/api/'];
             assert.ok(r.text.includes('https://openvibe.quest/sitemap.xml'), 'sitemap not listed');
             assert.ok(r.text.includes('(https://openvibe.quest/llms-full.txt)'), 'llms-full.txt not listed');
             assert.ok(r.text.includes('\n## Optional\n'), 'llms.txt has an Optional section');
+            assert.strictEqual((r.text.match(/## Command line/g) || []).length, 1, 'one Command line section');
+            assert.ok(r.text.includes('curl -fsS "https://openvibe.quest/api/v1/quests" | jq \'.quests | length\''), 'catalog recipe');
+            assert.ok(r.text.includes('curl -fsS "https://openvibe.quest/api/v1/quests/go-live" | jq'), 'quest recipe');
+            assert.ok(r.text.includes('curl -fsS "https://openvibe.quest/api/v1/daily" | jq'), 'daily recipe');
+            assert.ok(r.text.includes('-H "Accept: text/markdown" "https://openvibe.quest/how-it-works"'), 'markdown recipe');
+            assert.ok(r.text.includes('https://openvibe.quest/.well-known/agent.json'), 'agent descriptor linked');
+            assert.ok(r.text.includes('https://openvibe.quest/.well-known/mcp.json'), 'MCP card linked');
+            assert.ok(r.text.includes('https://openvibe.quest/openapi.json'), 'OpenAPI linked');
+            assert.ok(r.text.includes('https://openvibe.network/agents'), 'network agent front door linked');
             for (const p of ['/auth/']) assert.ok(!r.text.includes(`https://openvibe.quest${p}`), `private path in llms.txt: ${p}`);
         });
 
@@ -77,7 +107,9 @@ const PRIVATE = ['/auth/', '/api/'];
             assert.ok(locs.length >= 2, `sitemap too small: ${locs.length}`);
             for (const loc of locs) assert.ok(r.text.includes(loc), `llms-full.txt is missing ${loc}`);
             assert.ok(r.text.includes('URL: https://openvibe.quest/updates\n'), 'no /updates entry');
-            for (const p of PRIVATE) assert.ok(!r.text.includes(`https://openvibe.quest${p}`), `private path in llms-full.txt: ${p}`);
+            assert.ok(r.text.includes('Command line') && r.text.includes('curl -fsS "https://openvibe.quest/api/v1/quests" | jq'), 'llms-full has the command-line recipes');
+            for (const p of ['/auth/', '/me', '/internal']) assert.ok(!r.text.includes(`https://openvibe.quest${p}`), `private path in llms-full.txt: ${p}`);
+            assert.ok(!r.text.includes('/api/v1/me/'), 'private personal API stays out of llms-full');
         });
 
         await check('home page: WebSite + the site\'s primary type, the same for every crawler', async () => {

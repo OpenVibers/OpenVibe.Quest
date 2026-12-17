@@ -61,6 +61,17 @@ function createDiscoveryRoutes(ctx) {
     const site = String(config.baseUrl).replace(/\/+$/, '');
     const abs = (p) => `${site}${p}`;
     const TEXT = cache.htmlHeaders({ maxAge: 3600 });
+    const commandLine = () => `## Command line
+
+Public quest JSON and Markdown with curl and jq:
+
+\`\`\`sh
+curl -fsS "${abs('/api/v1/quests')}" | jq '.quests | length'
+curl -fsS "${abs('/api/v1/quests/go-live')}" | jq '{title, event: .steps[0].event_type, reward: .reward.badge.name}'
+curl -fsS "${abs('/api/v1/daily')}" | jq '{date, title}'
+curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
+\`\`\`
+`;
 
     r.get('/robots.txt', (_req, res) => {
         res.type('text/plain').set('Cache-Control', TEXT).send(
@@ -69,7 +80,7 @@ function createDiscoveryRoutes(ctx) {
     });
 
     r.get('/llms.txt', (_req, res) => {
-        res.type('text/plain').set('Cache-Control', TEXT).send(seo.llmsTxt({
+        const llms = seo.llmsTxt({
             name: SITE_NAME,
             summary: 'OpenVibe.Quest: Quests across the whole network.',
             details: 'Every page is server-rendered and readable without JavaScript.',
@@ -85,6 +96,9 @@ function createDiscoveryRoutes(ctx) {
                 // A JSON API is what an agent came for, not something to skip (AGT-5 review).
                 { title: 'API', links: [
                     { title: 'The catalog (JSON)', url: abs('/api/v1/quests'), note: 'every quest, grouped by site' },
+                    { title: 'OpenAPI description', url: abs('/openapi.json'), note: 'this service\'s public API' },
+                    { title: 'Agent descriptor', url: abs('/.well-known/agent.json'), note: 'API, OpenAPI, MCP and policy' },
+                    { title: 'MCP servers', url: abs('/.well-known/mcp.json'), note: 'the OpenVibe network MCP server' },
                 ] },
             ],
             optional: [
@@ -93,10 +107,12 @@ function createDiscoveryRoutes(ctx) {
                 { title: 'Full text for language models', url: abs('/llms-full.txt') },
                 { title: 'Release metadata (JSON)', url: abs('/release.json') },
                 { title: 'OpenVibe.Network', url: 'https://openvibe.network', note: 'accounts, apps and grants' },
+                { title: 'The OpenVibe network for agents', url: 'https://openvibe.network/agents', note: 'every site and tool, MCP tools and CLI recipes' },
                 { title: 'OpenVibe.Services', url: 'https://openvibe.services', note: 'apps, keys and capability grants' },
                 { title: 'What shipped on OpenVibe.Quest', url: abs('/updates') },
             ],
-        }));
+        });
+        res.type('text/plain').set('Cache-Control', TEXT).send(`${llms}\n${commandLine()}`);
     });
 
     r.get('/llms-full.txt', (_req, res) => {
@@ -106,7 +122,10 @@ function createDiscoveryRoutes(ctx) {
             summary: 'Every public page of OpenVibe.Quest, one line each.',
             base: site,
             maxBytes: 64 * 1024,
-            sections: [{ title: 'Pages', pages }],
+            sections: [
+                { title: 'Pages', pages },
+                { title: 'Command line', pages: [{ title: 'curl and jq recipes', url: abs('/llms.txt'), text: commandLine().replace(/^## Command line\n\n/, '') }] },
+            ],
         }));
     });
 

@@ -63,7 +63,7 @@ const PRIVATE = ['/auth/', '/api/'];
             assert.match(r.headers.get('content-type') || '', /^text\/markdown/);
             assert.ok(!/\[\]\(/.test(r.text), 'no unlabeled []() links from decorative orbit art');
             assert.ok(r.text.includes('[Live](https://openvibe.live/)'), 'named site links remain');
-            assert.match(r.text, /Complete daily tasks across OpenVibe to earn badges and OpenCoins in one quest log\./);
+            assert.match(r.text, /Complete daily tasks across OpenVibe to earn badges in one quest log\./);
         });
 
         await check('llms-full.txt: 200 text/plain, the site title, and every page the sitemap lists', async () => {

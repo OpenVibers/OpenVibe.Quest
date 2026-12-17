@@ -204,7 +204,7 @@ ${raw(`<${tag} id="daily-title" class="q-daily-title">`)}${daily.title}${raw(`</
                 return { label: `Quests on ${siteCount} OpenVibe sites`, center: { title: 'Quest log', sub: `${siteCount} sites` }, inner: sites.slice(0, 6), outer: sites.slice(6) };
             })(),
             title: 'Complete daily tasks across OpenVibe',
-            accent: 'to earn badges and OpenCoins in one quest log.',
+            accent: coinsUi.coinsEnabled ? 'to earn badges and OpenCoins in one quest log.' : 'to earn badges in one quest log.',
             lede: `Go live, post in the forum, publish a world: every quest you finish on any of ${siteCount} OpenVibe sites earns a badge${coinsUi.coinsEnabled ? ' and OpenCoins' : ''}.`,
             actions: signedIn(req)
                 ? [{ label: 'Your quest log', href: '/me', primary: true, icon: 'ov:quest' }, { label: 'Browse quests', href: '/quests', icon: 'ov:search' }]

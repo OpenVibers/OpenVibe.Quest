@@ -251,7 +251,10 @@ const { render } = require('../server/render/html');
     const off = await boot();
     try {
         await check('with QUEST_COINS off the home still says they come later', async () => {
-            assert.ok((await off.get('/')).text.includes('once they are switched on'));
+            const offHome = (await off.get('/')).text;
+            assert.ok(offHome.includes('once they are switched on'));
+            assert.ok(offHome.includes('to earn badges in one quest log'), 'the headline does not promise OpenCoins while they are off');
+            assert.ok(!offHome.includes('badges and OpenCoins in one quest log'), 'no coin promise in the headline');
         });
     } finally { await off.close(); }
     done();

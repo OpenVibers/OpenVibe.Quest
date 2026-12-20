@@ -80,10 +80,10 @@ function renderPage(o) {
     return shell.page({
         name: SITE_NAME,
         lang: 'en',
-        title: o.title || `${SITE_NAME}: ${TAGLINE}`,
+        title: o.title || `${SITE_NAME}: Quests & Challenges With Badges to Earn`,
         titleSuffix: o.title ? ` · ${SITE_NAME}` : '',
         siteName: SITE_NAME,
-        description: o.description || `${SITE_NAME} — ${TAGLINE}`,
+        description: o.description || 'Quests and challenges across the OpenVibe network: complete them on the site that set them and earn its badge; new public quests by feed, too.',
         canonical,
         robots: o.index ? 'index, follow' : 'noindex, nofollow',
         agentLayer: o.agentLayer,

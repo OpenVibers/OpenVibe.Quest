@@ -16,12 +16,12 @@ const { asyncRouter } = require('./router');
 const catalog = require('../quests/catalog');
 
 const SITE_NAME = 'OpenVibe.Quest';
-const DESCRIPTION = 'OpenVibe.Quest — Quests across the whole network.';
+const DESCRIPTION = 'OpenVibe.Quest — quests and challenges across the network: complete them on the site that set them and earn its badge, with new public quests by feed.';
 const DISALLOW = ['/auth/', '/api/', '/me'];
 
 // One line per public page for llms-full.txt. /me is not here: it is a person's own log, never crawled.
 const PAGE_TEXT = {
-    '/': ['OpenVibe.Quest home', 'OpenVibe.Quest: Quests across the whole network. The badges people earn most, the ones nobody holds yet, and how quests work.'],
+    '/': ['Earn badges for what you do on OpenVibe', 'OpenVibe.Quest: Quests across the whole network. The badges people earn most, the ones nobody holds yet, and how quests work.'],
     '/quests': ['All quests', 'Every OpenVibe quest, grouped by the site whose events each one counts, with the badge it pays and how many people hold it.'],
     '/how-it-works': ['How quests work', 'What OpenVibe.Quest counts, what it stores, and what its rewards are — badges and OpenCoins, never money and never Vibes.'],
     '/updates': ['What shipped on OpenVibe.Quest', 'This site\'s update log, from the network changelog feed.'],
@@ -82,13 +82,13 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
     r.get('/llms.txt', (_req, res) => {
         const llms = seo.llmsTxt({
             name: SITE_NAME,
-            summary: 'OpenVibe.Quest: Quests across the whole network.',
+            summary: 'OpenVibe.Quest: quests and challenges with badges to earn, across the whole network.',
             details: 'Every page is server-rendered and readable without JavaScript.',
             markdown: true,
             base: site,
             sections: [
                 { title: 'Start here', links: [
-                    { title: 'OpenVibe.Quest', url: abs('/'), note: 'Quests across the whole network.' },
+                    { title: 'OpenVibe.Quest', url: abs('/'), note: 'quests and challenges with badges to earn' },
                     { title: 'All quests', url: abs('/quests'), note: 'every quest, grouped by site' },
                     { title: 'How quests work', url: abs('/how-it-works'), note: 'what is counted, what is stored, and the rewards' },
                 ] },

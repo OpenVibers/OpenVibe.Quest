@@ -63,7 +63,7 @@ const BOOST = /<script src="\/shared\/boost\.js\?v=[0-9a-f]{12}" data-main="#mai
         assert.strictEqual(r.status, 200, r.text.slice(0, 300));
         assert.match(r.headers.get('content-type'), /^text\/html/);
         assert.ok(r.text.includes('OpenVibe.Quest'), 'the service name is on the page');
-        assert.ok(r.text.includes('Quests across the whole network.'), 'the tagline is on the page');
+        assert.ok(r.text.includes('quests and challenges across the network'), 'the searched summary is on the page');
         assert.ok(r.text.includes('/shared/showcase.css'), 'the showcase stylesheet');
         assert.ok(!r.text.includes('/home/') && !r.text.includes('/mnt/'), 'no local filesystem path on the page');
     });

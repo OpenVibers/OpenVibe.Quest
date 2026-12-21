@@ -103,7 +103,7 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
             ],
             optional: [
                 { title: 'Sitemap', url: abs('/sitemap.xml') },
-                { title: 'Feeds', url: abs('/feed.xml'), note: `RSS and Atom (${abs('/feed.atom')}) for new public quests` },
+                { title: 'Feeds', url: abs('/feed.xml'), note: `RSS, Atom (${abs('/feed.atom')}) and JSON Feed (${abs('/feed.json')}) for new public quests` },
                 { title: 'Full text for language models', url: abs('/llms-full.txt') },
                 { title: 'Release metadata (JSON)', url: abs('/release.json') },
                 { title: 'OpenVibe.Network', url: 'https://openvibe.network', note: 'accounts, apps and grants' },
@@ -135,7 +135,7 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
         res.type('application/xml').set('Cache-Control', TEXT).send(seo.sitemapXml(urls));
     });
 
-    // New public quests: active production app quests and the first-party catalog, through seo.feedXml.
+    // New public quests: active production app quests and the first-party catalog, through seo.feedXml (RSS, Atom, JSON Feed).
     const catalogDay = siteUpdated();
     const catalogDate = catalogDay ? `${catalogDay}T00:00:00.000Z` : undefined;
     async function feedItems() {
@@ -170,11 +170,11 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
                 link: abs('/quests'),
                 description: 'New public quests on OpenVibe.Quest: what each one counts and the badge it pays.',
                 language: 'en',
-                selfUrl: abs(format === 'rss' ? '/feed.xml' : '/feed.atom'),
+                selfUrl: abs(format === 'rss' ? '/feed.xml' : format === 'atom' ? '/feed.atom' : '/feed.json'),
                 items,
             }, { format });
             const etag = `"${crypto.createHash('sha256').update(xml).digest('hex').slice(0, 32)}"`;
-            res.type(format === 'rss' ? 'application/rss+xml' : 'application/atom+xml').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
+            res.type(format === 'rss' ? 'application/rss+xml' : format === 'atom' ? 'application/atom+xml' : 'application/feed+json').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
             const inm = req.headers && req.headers['if-none-match'];
             if (inm && String(inm).split(',').some((t) => t.trim() === etag || t.trim() === `W/${etag}`)) return res.status(304).end();
             return res.send(xml);
@@ -184,6 +184,7 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
     };
     r.get('/feed.xml', (req, res) => sendFeed(req, res, 'rss'));
     r.get('/feed.atom', (req, res) => sendFeed(req, res, 'atom'));
+    r.get('/feed.json', (req, res) => sendFeed(req, res, 'json'));
 
     return r;
 }

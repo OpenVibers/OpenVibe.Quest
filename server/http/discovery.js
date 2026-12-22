@@ -16,12 +16,12 @@ const { asyncRouter } = require('./router');
 const catalog = require('../quests/catalog');
 
 const SITE_NAME = 'OpenVibe.Quest';
-const DESCRIPTION = 'OpenVibe.Quest — Quests across the whole network.';
+const DESCRIPTION = 'OpenVibe.Quest — quests and challenges across the network: complete them on the site that set them and earn its badge, with new public quests by feed.';
 const DISALLOW = ['/auth/', '/api/', '/me'];
 
 // One line per public page for llms-full.txt. /me is not here: it is a person's own log, never crawled.
 const PAGE_TEXT = {
-    '/': ['OpenVibe.Quest home', 'OpenVibe.Quest: Quests across the whole network. The badges people earn most, the ones nobody holds yet, and how quests work.'],
+    '/': ['Earn badges for what you do on OpenVibe', 'OpenVibe.Quest: Quests across the whole network. The badges people earn most, the ones nobody holds yet, and how quests work.'],
     '/quests': ['All quests', 'Every OpenVibe quest, grouped by the site whose events each one counts, with the badge it pays and how many people hold it.'],
     '/how-it-works': ['How quests work', 'What OpenVibe.Quest counts, what it stores, and what its rewards are — badges and OpenCoins, never money and never Vibes.'],
     '/updates': ['What shipped on OpenVibe.Quest', 'This site\'s update log, from the network changelog feed.'],
@@ -82,13 +82,13 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
     r.get('/llms.txt', (_req, res) => {
         const llms = seo.llmsTxt({
             name: SITE_NAME,
-            summary: 'OpenVibe.Quest: Quests across the whole network.',
+            summary: 'OpenVibe.Quest: quests and challenges with badges to earn, across the whole network.',
             details: 'Every page is server-rendered and readable without JavaScript.',
             markdown: true,
             base: site,
             sections: [
                 { title: 'Start here', links: [
-                    { title: 'OpenVibe.Quest', url: abs('/'), note: 'Quests across the whole network.' },
+                    { title: 'OpenVibe.Quest', url: abs('/'), note: 'quests and challenges with badges to earn' },
                     { title: 'All quests', url: abs('/quests'), note: 'every quest, grouped by site' },
                     { title: 'How quests work', url: abs('/how-it-works'), note: 'what is counted, what is stored, and the rewards' },
                 ] },
@@ -103,7 +103,7 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
             ],
             optional: [
                 { title: 'Sitemap', url: abs('/sitemap.xml') },
-                { title: 'Feeds', url: abs('/feed.xml'), note: `RSS and Atom (${abs('/feed.atom')}) for new public quests` },
+                { title: 'Feeds', url: abs('/feed.xml'), note: `RSS, Atom (${abs('/feed.atom')}) and JSON Feed (${abs('/feed.json')}) for new public quests` },
                 { title: 'Full text for language models', url: abs('/llms-full.txt') },
                 { title: 'Release metadata (JSON)', url: abs('/release.json') },
                 { title: 'OpenVibe.Network', url: 'https://openvibe.network', note: 'accounts, apps and grants' },
@@ -135,7 +135,7 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
         res.type('application/xml').set('Cache-Control', TEXT).send(seo.sitemapXml(urls));
     });
 
-    // New public quests: active production app quests and the first-party catalog, through seo.feedXml.
+    // New public quests: active production app quests and the first-party catalog, through seo.feedXml (RSS, Atom, JSON Feed).
     const catalogDay = siteUpdated();
     const catalogDate = catalogDay ? `${catalogDay}T00:00:00.000Z` : undefined;
     async function feedItems() {
@@ -170,11 +170,11 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
                 link: abs('/quests'),
                 description: 'New public quests on OpenVibe.Quest: what each one counts and the badge it pays.',
                 language: 'en',
-                selfUrl: abs(format === 'rss' ? '/feed.xml' : '/feed.atom'),
+                selfUrl: abs(format === 'rss' ? '/feed.xml' : format === 'atom' ? '/feed.atom' : '/feed.json'),
                 items,
             }, { format });
             const etag = `"${crypto.createHash('sha256').update(xml).digest('hex').slice(0, 32)}"`;
-            res.type(format === 'rss' ? 'application/rss+xml' : 'application/atom+xml').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
+            res.type(format === 'rss' ? 'application/rss+xml' : format === 'atom' ? 'application/atom+xml' : 'application/feed+json').set('Cache-Control', 'public, max-age=300').set('ETag', etag);
             const inm = req.headers && req.headers['if-none-match'];
             if (inm && String(inm).split(',').some((t) => t.trim() === etag || t.trim() === `W/${etag}`)) return res.status(304).end();
             return res.send(xml);
@@ -184,6 +184,7 @@ curl -fsS -H "Accept: text/markdown" "${abs('/how-it-works')}" | head -20
     };
     r.get('/feed.xml', (req, res) => sendFeed(req, res, 'rss'));
     r.get('/feed.atom', (req, res) => sendFeed(req, res, 'atom'));
+    r.get('/feed.json', (req, res) => sendFeed(req, res, 'json'));
 
     return r;
 }

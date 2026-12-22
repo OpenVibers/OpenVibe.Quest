@@ -12,6 +12,22 @@
 const { collect } = require('openvibe-sdk/analytics');
 const { serviceAuth } = require('openvibe-contracts');
 
+// Only a client address a trusted proxy actually reported names a visitor; a direct request to this
+// service is not taken as identity (and a loopback peer behind nginx is never hashed as the visitor).
+function clientIp(req) {
+    const ips = req && req.ips;
+    if (!Array.isArray(ips) || !ips.length) return null;
+    return typeof req.ip === 'string' && req.ip ? req.ip : null;
+}
+
+// Keep the full Express route template (router mounts included), never the raw path or query.
+function routeTemplateOf(req) {
+    if (!req || !req.route || typeof req.route.path !== 'string') return null;
+    const base = typeof req.baseUrl === 'string' ? req.baseUrl.replace(/\/+$/, '') : '';
+    const template = `${base}${req.route.path}`;
+    return template.startsWith('/') ? template : `/${template}`;
+}
+
 function createAnalyticsCollector({ config, fetchImpl, log = console, env = process.env } = {}) {
     const ingestUrl = env.ANALYTICS_INGEST_URL || '';
     if (!ingestUrl) return null;
@@ -23,11 +39,17 @@ function createAnalyticsCollector({ config, fetchImpl, log = console, env = proc
                 scope: 'network.analytics.ingest', fetchImpl,
             })
             : null;
+        if (!tokens) {
+            log.warn('[OpenVibe.Quest] analytics collector off: no service token (OV_OAUTH_CLIENT_SECRET / Network internal URL) to send network.analytics.ingest');
+            return null;
+        }
         let site = 'openvibe.quest';
         try { site = new URL(config.baseUrl).hostname || site; } catch { /* keep the canonical Quest host */ }
         return collect({
             ingestUrl, site, fetch: fetchImpl,
             visitorKey: env.ANALYTICS_VISITOR_KEY,
+            clientIp,
+            describeRequest: (req) => ({ route: routeTemplateOf(req) }),
             getServiceToken: async () => {
                 if (!tokens) throw new Error('Quest has no service token (OV_OAUTH_CLIENT_SECRET / Network internal URL), so analytics cannot be sent');
                 const headers = await tokens.authHeaders();

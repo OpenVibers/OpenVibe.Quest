@@ -23,7 +23,7 @@ const cache = require('openvibe-shared/cache-policy');
 
 const { createSearchIndex } = require('./search-index');
 const configLib = require('./config');
-const { createAnalyticsCollector } = require('./analytics');
+const analytics = require('openvibe-sdk/analytics');
 const { openStore } = require('./db');
 const { createKeyStore } = require('./auth/keys');
 const { createSso } = require('./auth/sso');
@@ -145,10 +145,16 @@ async function createApp(opts = {}) {
         crossOriginResourcePolicy: { policy: 'same-site' },
         referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     }));
-    // Server request analytics (plan-analytics-1219 P1): env-gated (ANALYTICS_INGEST_URL + 32-byte
-    // ANALYTICS_VISITOR_KEY); unset or half-configured → null and nothing is mounted.
-    ctx.analytics = createAnalyticsCollector({ config, fetchImpl, log });
-    if (ctx.analytics) app.use(ctx.analytics);
+    // Request analytics (openvibe-sdk/analytics, plan-analytics-1219 P1), before every route: null and nothing mounted
+    // without ANALYTICS_INGEST_URL, in a drill, or without the visitor key or the service credentials. `mounts` are the
+    // prefixes the routers below are mounted at, so a router's route is counted as /api/v1/quests/:id.
+    ctx.traffic = analytics.forService({
+        service: 'OpenVibe.Quest', baseUrl: config.baseUrl, networkUrl: config.networkInternalUrl,
+        clientId: config.oauth.clientId, clientSecret: config.oauth.clientSecret, ingestUrl: config.analytics.ingestUrl,
+        visitorKey: config.analytics.visitorKey, drill: config.drill, mounts: ['/auth', '/internal/events', '/api/v1'],
+        log, fetch: fetchImpl,
+    });
+    if (ctx.traffic) app.use(ctx.traffic);
     app.use(cookieParser());
 
     // ── Machine endpoints ───────────────────────────────────

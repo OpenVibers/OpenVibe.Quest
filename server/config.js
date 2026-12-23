@@ -55,6 +55,10 @@ function load(env = process.env) {
             sessionAudience: env.OV_SESSION_AUDIENCE || 'openvibe.network',
         },
         cookies: { secure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProduction },
+        // Request analytics (openvibe-sdk/analytics forService, plan-analytics-1219 P1): off without ANALYTICS_INGEST_URL,
+        // in a restore drill (QUEST_DRILL set to anything but 0/false/off/no), or without a 32-byte ANALYTICS_VISITOR_KEY.
+        analytics: { ingestUrl: env.ANALYTICS_INGEST_URL || '', visitorKey: env.ANALYTICS_VISITOR_KEY || '' },
+        drill: Boolean(env.QUEST_DRILL) && !/^(0|false|off|no)$/i.test(String(env.QUEST_DRILL).trim()),
 
         // OpenVibe.Events → this service (server/events-consumer.js). The secret is what signs a delivery
         // (comma-separated for rotation, 32+ characters each); unset turns the consumer off (503) and Quest

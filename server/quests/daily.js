@@ -275,7 +275,10 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
     }
     async function recordEvent(tx, event) {
         const subject = personOf(event);
-        if (!subject || !KNOWN_TOPICS.has(event.event_type)) return null;
+        // A topic Quest does not receive under this config (QUEST_MEME_EVENTS_ENABLED off) is not counted for the day,
+        // even when an Events subscription made while it was on still delivers it: the card calls that step
+        // "Skipped: not counted today", and the guided report (reportStep) refuses it the same way.
+        if (!subject || !KNOWN_TOPICS.has(event.event_type) || !catalog.receives(config, event.event_type)) return null;
         const occurred = new Date(event.timestamp);
         if (!Number.isFinite(occurred.getTime()) || Math.abs(s.now() - occurred.getTime()) > 3 * 86400000) return null;
         const detail = event.event_type === 'live.setup.task_completed' && typeof event.payload?.task === 'string' ? event.payload.task : null;
@@ -308,11 +311,11 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
         const local = events.filter((e) => localDay(e.occurred_at, zone) === day);
         const counts = (step) => local.filter((event) => event.event_type === step.event_type
             && (!step.match_task || event.event_detail === step.match_task)).length;
-        const steps = q.steps.map((step) => withAvailability({ ...step, progress: Math.min(step.count, counts(step)),
+        const counted = q.steps.map((step) => withAvailability({ ...step, progress: Math.min(step.count, counts(step)),
             done: counts(step) >= step.count }));
-        const needed = steps.filter((step) => step.available !== false).length;
+        const owed = counted.filter((step) => step.available !== false).length;
         // Every step that can still be done, and at least one real one: a day of skipped steps earns nothing.
-        const done = needed > 0 && steps.every((step) => step.done || step.available === false);
+        const done = owed > 0 && counted.every((step) => step.done || step.available === false);
         if (done && savedZone) {
             const at = s.iso();
             await db.exec('INSERT INTO daily_completions (subject,day,completed_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [subject, day, at]);
@@ -321,6 +324,10 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
             if (row && coins.enabled) await coins.settle(row);
         }
         const completion = await db.maybe('SELECT completed_at FROM daily_completions WHERE subject=$1 AND day=$2', [subject, day]);
+        // A completed day owes nothing more. A step skipped when the day completed stays skipped when its event comes
+        // back later that day (the switch turned on again), so no surface says "2 of 3" for a day already paid.
+        const steps = completion ? counted.map((step) => (step.done ? step : { ...step, available: false })) : counted;
+        const needed = steps.filter((step) => step.available !== false).length;
         const streak = await streakOf(subject, day);
         const finished_today = Number(await db.value('SELECT count(*) FROM daily_completions WHERE day=$1', [day]));
         return { ...q, steps, finished_today, progress: steps.filter((x) => x.done).length, needed,

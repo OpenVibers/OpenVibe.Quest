@@ -1,6 +1,6 @@
 'use strict';
 /**
- * RSS and Atom feeds on OpenVibe.Quest: active production app quests and the public quest catalog, through
+ * RSS, Atom and JSON Feed on OpenVibe.Quest: active production app quests and the public quest catalog, through
  * openvibe-shared/seo.feedXml. Sandbox and retired app quests stay out; feeds carry cache headers,
  * ETag/304 revalidation, head links on home and /quests, and a Feeds line in llms.txt.
  */
@@ -24,7 +24,7 @@ const { boot, check, done } = require('./helpers/boot');
         await add('app.psand.box', 'sandbox', 'active', 'Sandbox Secret', '2026-12-17T11:00:00.000Z', 'sand');
         await add('app.pret.old', 'production', 'retired', 'Retired Quest', '2026-12-17T12:00:00.000Z', 'ret');
 
-        await check('RSS and Atom feeds list only public active quests with validators, head links and llms line', async () => {
+        await check('RSS, Atom and JSON Feed list only public active quests with validators, head links and llms line', async () => {
             const rss = await t.get('/feed.xml');
             assert.strictEqual(rss.status, 200, rss.text);
             assert.match(rss.headers.get('content-type'), /^application\/rss\+xml/);
@@ -55,8 +55,27 @@ const { boot, check, done } = require('./helpers/boot');
                 assert.ok(page.includes('<link rel="alternate" type="application/rss+xml" title="OpenVibe.Quest: new public quests" href="/feed.xml">'), `${p}: RSS head link`);
                 assert.ok(page.includes('<link rel="alternate" type="application/atom+xml" title="OpenVibe.Quest: new public quests" href="/feed.atom">'), `${p}: Atom head link`);
             }
+            const json = await t.get('/feed.json');
+            assert.strictEqual(json.status, 200, json.text);
+            assert.match(json.headers.get('content-type'), /^application\/feed\+json/);
+            assert.strictEqual(json.headers.get('cache-control'), 'public, max-age=300');
+            assert.ok(json.headers.get('etag'), 'JSON Feed has an ETag');
+            const body = JSON.parse(json.text);
+            assert.strictEqual(body.version, 'https://jsonfeed.org/version/1.1');
+            assert.strictEqual(body.title, 'OpenVibe.Quest: new public quests');
+            assert.strictEqual(body.feed_url, 'https://openvibe.quest/feed.json');
+            assert.strictEqual(body.home_page_url, 'https://openvibe.quest/quests');
+            assert.ok(body.items.length >= 1);
+            assert.ok(body.items.some((it) => it.title === 'Gem Collector' && it.url === 'https://openvibe.quest/apps/quests/app.pprod1.gems'));
+            assert.ok(body.items.some((it) => it.title === 'Real viewers'));
+            assert.ok(!json.text.includes('Sandbox Secret') && !json.text.includes('Retired Quest'), 'sandbox and retired quests stay out');
+            assert.strictEqual((await t.get('/feed.json', { headers: { 'if-none-match': json.headers.get('etag') } })).status, 304);
+            for (const p of ['/', '/quests']) {
+                const page = (await t.get(p)).text;
+                assert.ok(page.includes('<link rel="alternate" type="application/feed+json" title="OpenVibe.Quest: new public quests" href="/feed.json">'), `${p}: JSON Feed head link`);
+            }
             const llms = (await t.get('/llms.txt')).text;
-            assert.ok(llms.includes('- [Feeds](https://openvibe.quest/feed.xml): RSS and Atom (https://openvibe.quest/feed.atom) for new public quests'), llms);
+            assert.ok(llms.includes('- [Feeds](https://openvibe.quest/feed.xml): RSS, Atom (https://openvibe.quest/feed.atom) and JSON Feed (https://openvibe.quest/feed.json) for new public quests'), llms);
         });
     } finally { await t.close(); }
     done();

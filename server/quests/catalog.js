@@ -569,4 +569,12 @@ const badgeById = (badgeId) => {
     return null;
 };
 
-module.exports = { QUESTS, SITES, SERIES, EVENTS, EVENT_TYPES, SITE_ORDER, all, byId, withEvent, forEvent, stepCounts, grouped, seriesById, badgeById, BADGE_ICONS };
+/**
+ * Whether Quest receives an event type under this config. The Meme topic only once QUEST_MEME_EVENTS_ENABLED is on:
+ * the events consumer subscribes to the same answer, and the daily quest skips a step it would never hear about.
+ */
+function receives(config, eventType) {
+    return eventType !== 'meme.caption.created' || Boolean(config && config.events && config.events.memeEnabled);
+}
+
+module.exports = { receives, QUESTS, SITES, SERIES, EVENTS, EVENT_TYPES, SITE_ORDER, all, byId, withEvent, forEvent, stepCounts, grouped, seriesById, badgeById, BADGE_ICONS };

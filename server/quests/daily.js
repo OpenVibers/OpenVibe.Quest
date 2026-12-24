@@ -104,7 +104,11 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
         clientSecret: config.oauth.clientSecret, audience: 'openvibe.ai', fetchImpl,
     }) : null;
     const allTypes = async () => [...BASE_TYPES, ...(await db.many("SELECT * FROM daily_step_types WHERE status = 'approved' ORDER BY id")).map(wireType)];
-    const eventAvailable = (step) => step.event_type !== 'meme.caption.created' || config.events.memeEnabled;
+    const eventAvailable = (step) => catalog.receives(config, step.event_type);
+    // A cached quest keeps the steps it was made with. A step whose event Quest no longer receives (its switch was
+    // turned off after the quest was made) can never be done: it is marked skipped and stops blocking the day. A step
+    // already done stays done; nothing is replaced, so the guide links already handed out stay valid.
+    const withAvailability = (step) => (step.done || eventAvailable(step) ? step : { ...step, available: false });
     const read = async (day) => {
         const row = await db.maybe('SELECT * FROM daily_quests WHERE day = $1', [day]);
         return row && { date: row.day, title: row.title, story: row.story, steps: JSON.parse(row.steps_json), source: row.source };
@@ -214,7 +218,8 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
         const index = quest.steps.findIndex((step) => step.guide_id === id);
         if (index < 0) return null;
         const step = quest.steps[index];
-        return { step: { id: step.id, hook: step.hook, help: step.help, event_type: step.event_type, done: step.done },
+        return { step: { id: step.id, hook: step.hook, help: step.help, event_type: step.event_type, done: step.done,
+            ...(step.available === false ? { available: false } : {}) },
             next_href: quest.steps[index + 1]?.href || null };
     }
     async function reportStep(subject, id, eventId, service) {
@@ -244,7 +249,7 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
         const q = day === utcDay(s.now()) ? await ensure(day) : await read(day);
         if (!q) return null;
         const finished_today = Number(await db.value('SELECT count(*) FROM daily_completions WHERE day = $1', [day]));
-        return { ...q, finished_today };
+        return { ...q, steps: q.steps.map(withAvailability), finished_today };
     }
     async function setZone(subject, zone) {
         if (!validZone(zone)) throw new TypeError('Use an IANA time zone');
@@ -270,7 +275,10 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
     }
     async function recordEvent(tx, event) {
         const subject = personOf(event);
-        if (!subject || !KNOWN_TOPICS.has(event.event_type)) return null;
+        // A topic Quest does not receive under this config (QUEST_MEME_EVENTS_ENABLED off) is not counted for the day,
+        // even when an Events subscription made while it was on still delivers it: the card calls that step
+        // "Skipped: not counted today", and the guided report (reportStep) refuses it the same way.
+        if (!subject || !KNOWN_TOPICS.has(event.event_type) || !catalog.receives(config, event.event_type)) return null;
         const occurred = new Date(event.timestamp);
         if (!Number.isFinite(occurred.getTime()) || Math.abs(s.now() - occurred.getTime()) > 3 * 86400000) return null;
         const detail = event.event_type === 'live.setup.task_completed' && typeof event.payload?.task === 'string' ? event.payload.task : null;
@@ -303,9 +311,11 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
         const local = events.filter((e) => localDay(e.occurred_at, zone) === day);
         const counts = (step) => local.filter((event) => event.event_type === step.event_type
             && (!step.match_task || event.event_detail === step.match_task)).length;
-        const steps = q.steps.map((step) => ({ ...step, progress: Math.min(step.count, counts(step)),
+        const counted = q.steps.map((step) => withAvailability({ ...step, progress: Math.min(step.count, counts(step)),
             done: counts(step) >= step.count }));
-        const done = steps.every((step) => step.done);
+        const owed = counted.filter((step) => step.available !== false).length;
+        // Every step that can still be done, and at least one real one: a day of skipped steps earns nothing.
+        const done = owed > 0 && counted.every((step) => step.done || step.available === false);
         if (done && savedZone) {
             const at = s.iso();
             await db.exec('INSERT INTO daily_completions (subject,day,completed_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [subject, day, at]);
@@ -314,9 +324,14 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
             if (row && coins.enabled) await coins.settle(row);
         }
         const completion = await db.maybe('SELECT completed_at FROM daily_completions WHERE subject=$1 AND day=$2', [subject, day]);
+        // A completed day owes nothing more. A step skipped when the day completed stays skipped when its event comes
+        // back later that day (the switch turned on again), so no surface says "2 of 3" for a day already paid.
+        const steps = completion ? counted.map((step) => (step.done ? step : { ...step, available: false })) : counted;
+        const needed = steps.filter((step) => step.available !== false).length;
         const streak = await streakOf(subject, day);
         const finished_today = Number(await db.value('SELECT count(*) FROM daily_completions WHERE day=$1', [day]));
-        return { ...q, steps, finished_today, progress: steps.filter((x) => x.done).length, completed: !!completion,
+        return { ...q, steps, finished_today, progress: steps.filter((x) => x.done).length, needed,
+            skipped: steps.length - needed, completed: !!completion,
             completed_at: completion && completion.completed_at, streak, time_zone: zone };
     }
     async function today(subject) {

@@ -123,7 +123,7 @@ function startSubscriptions({ config, port, secret, eventsUrl = config.events.ur
     const base = String(eventsUrl).replace(/\/+$/, '');
     // The Meme topic is declared in Contracts #444. Subscribe after Events has pinned that release;
     // an unknown topic would stop the entire subscription pass before later topics are registered.
-    const topics = TOPICS.filter((topic) => topic !== 'meme.caption.created' || config.events.memeEnabled);
+    const topics = TOPICS.filter((topic) => catalog.receives(config, topic));
     const endpoint = config.events.endpoint || `http://127.0.0.1:${port}/internal/events`;
     const tokens = serviceAuth.createTokenClient({ tokenUrl: `${config.networkInternalUrl}/oauth/token`, clientId: config.oauth.clientId, clientSecret: config.oauth.clientSecret, audience: 'openvibe.events', scope: 'events.subscription.manage', fetchImpl });
     const call = async (method, path, body) => {

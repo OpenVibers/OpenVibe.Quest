@@ -24,6 +24,10 @@ page views, no clicks, no watch time, and no content a person wrote — not a me
 `/how-it-works` prints the complete list of what is listened to, generated from the same catalog the consumer
 subscribes to.
 
+Views: every public quest, series and live app quest card carries its ref for openvibe-shared's view counter
+(`quest:badge:<badge id>`, a series `quest:series:<id>`) and shows the eye and number; its page says it was opened
+(`data-ov-view-open` on `<main>`). OpenVibe.Media counts them; Quest stores none, and a view never moves a quest.
+
 ## Owns
 
 OpenVibe.Quest owns the quest log and the catalog that describes it.

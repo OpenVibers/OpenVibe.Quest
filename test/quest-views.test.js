@@ -8,11 +8,13 @@
  *   - every such page says it was opened (data-ov-view-open on <main>) with the same ref as its cards, and has the
  *     count place for its own item;
  *   - a retired or sandbox app quest, a private page (/me) and a 404 carry neither;
- *   - the empty place adds nothing to the line before the number is known.
+ *   - the empty place adds nothing to the line before the number is known;
+ *   - the installed openvibe-shared (4.532.0 and later) really sends that open to Media, so a direct visit counts.
  */
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { boot, check, done } = require('./helpers/boot');
 const catalog = require('../server/quests/catalog');
 
@@ -96,6 +98,38 @@ const at = '2026-12-20T10:00:00.000Z';
                 assert.strictEqual(mainOpen(r.text), ref, `${href}: data-ov-view-open on <main>`);
                 assert.ok(r.text.includes(`<span class="q-views" data-ov-view-count="${ref}"></span>`), `${href}: the count place`);
                 assert.strictEqual(refOfHref(href), ref, `${href}: one ref everywhere`);
+            }
+        });
+
+        await check('the installed Shared client counts a direct visit: a page\'s data-ov-view-open reaches Media as an open', async () => {
+            // The browser's own files, as this app serves them: the navbar loads ov-views.js for the attribute, and
+            // ov-views.js turns it into an open. Shared before 4.532.0 had neither, so a direct visit was never counted.
+            const navbar = (await t.get('/shared/navbar.js')).text;
+            // (served minified: the loader's selector string survives, and only it holds the bracketed attribute)
+            assert.ok(/["'`][^"'`]*\[data-ov-view\][^"'`]*\[data-ov-view-open\][^"'`]*["'`]/.test(navbar), 'the navbar loads ov-views.js for data-ov-view-open');
+            const views = await t.get('/shared/ov-views.js');
+            assert.strictEqual(views.status, 200, '/shared/ov-views.js');
+            const sharedDir = path.dirname(require.resolve('openvibe-shared/package.json'));
+            const { parseHTML } = require(require.resolve('linkedom', { paths: [sharedDir] }));
+            const quest = catalog.all()[0];
+            for (const [href, ref] of [[`/quests/${quest.id}`, `quest:badge:${quest.reward.badge.id}`], [`/series/${Object.keys(catalog.SERIES)[0]}`, `quest:series:${Object.keys(catalog.SERIES)[0]}`], [`/apps/quests/${APP}.live-one`, `quest:badge:${APP}.live-one`]]) {
+                const { document } = parseHTML((await t.get(href)).text);
+                const posts = [];
+                const listeners = {};
+                const window = {
+                    document, location: { hostname: 'openvibe.quest' }, navigator: {}, sessionStorage: { getItem: () => null, setItem() {} },
+                    setTimeout: () => 1, clearTimeout() {},   // no timer runs: pagehide flushes what was queued
+                    fetch: (url, init) => { posts.push({ url, body: JSON.parse(init.body) }); return Promise.resolve({ ok: true, json: async () => ({}) }); },
+                    addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); }, removeEventListener() {},
+                };
+                window.window = window;
+                vm.runInNewContext(views.text, window, { filename: 'ov-views.js' });
+                assert.ok(window.OpenVibeViews, `${href}: ov-views.js ran`);
+                for (const fn of listeners.pagehide || []) fn({ type: 'pagehide', persisted: false });
+                const opened = posts.filter((p) => p.url === 'https://openvibe.media/api/v1/views')
+                    .flatMap((p) => p.body.events).filter((e) => e.how === 'open')
+                    .map((e) => `${e.ref.service}:${e.ref.kind}:${e.ref.id}`);
+                assert.ok(opened.includes(ref), `${href}: a visit sends an open for ${ref} to Media; sent ${JSON.stringify(opened)}`);
             }
         });
 

@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Show views on every public quest, series and live app quest card and page through openvibe-shared's view counter (one ref per item, `quest:badge:<badge id>` or `quest:series:<id>`); retired and sandbox app quests and the private quest log carry none.
+- Pin Shared 4.532.0, whose view counter sends the open a page's `data-ov-view-open` marks, so a direct visit to a public quest, series or app quest reaches Media.
+- Refuse (409 `quest.production_slug`) a sandbox token that saves or retires an app quest under a live production quest's slug; it used to overwrite the live quest into sandbox, 404 its public page and stop its progress.
 - Pin the released Contracts 0.406.0, SDK 0.148.0 and Shared 4.209.0 libraries for guided quests.
 - Let the owning site's verified service report an opaque guided step by source event id, with idempotent progress; allow the DNS tool's guide preflight and exclude Meme from daily choices until its event feed is enabled.
 - Count public Meme captions without their content, add the caption maker and Video upload controls to guided daily choices, and order personal steps from easier to harder.

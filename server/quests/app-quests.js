@@ -26,6 +26,11 @@ function projectKey(projectId) {
     return m ? `p${m[1].toLowerCase()}` : null;
 }
 
+/** The token's environment: only an explicit sandbox claim is sandbox. */
+const envOf = (principal) => (principal && principal.claims && principal.claims.env === 'sandbox' ? 'sandbox' : 'production');
+const LIVE_SLUG = Object.freeze({ status: 409, code: 'quest.production_slug', detail: 'That slug is a live production quest; a sandbox token cannot replace or retire it. Use another slug, or a production token.' });
+const NOT_FOUND = Object.freeze({ status: 404, code: 'quest.not_found', detail: 'This project has no app quest with that slug.' });
+
 const parse = (v, d) => { if (v == null) return d; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return d; } };
 
 /** A row in the catalog's shape, so apply() and the pages treat it like any quest. */
@@ -72,34 +77,46 @@ function createAppQuests({ s, glyphs, log = console, subscribe: initialSubscribe
             const foreign = body.steps.find((st) => !st.event_type.startsWith(`app.${key}.`));
             if (foreign) return { status: 422, code: 'quest.foreign_event', detail: `${foreign.event_type} is not one of this project's events (app.${key}.<name>)` };
             const id = `app.${key}.${slug}`;
+            const env = envOf(principal);
+            // A sandbox token tries the API: it never replaces (or turns into sandbox) a live production quest, whose
+            // public page and progress would otherwise stop at once. Production may take a sandbox slug over.
+            const existing = await s.db.maybe('SELECT env FROM app_quests WHERE id = $1', [id]);
+            if (existing && existing.env === 'production' && env === 'sandbox') return LIVE_SLUG;
             const others = Number(await s.db.value("SELECT count(*) FROM app_quests WHERE project_key = $1 AND id <> $2 AND status = 'active'", [key, id])) || 0;
             if (others >= MAX_PER_PROJECT && (body.status || 'active') === 'active') return { status: 409, code: 'quest.limit', detail: `a project has at most ${MAX_PER_PROJECT} active app quests; retire one or reuse a slug` };
-            const env = principal.claims && principal.claims.env === 'sandbox' ? 'sandbox' : 'production';
             const at = iso();
             const status = body.status || 'active';
-            const existed = await s.db.maybe('SELECT id FROM app_quests WHERE id = $1', [id]);
-            await s.db.query(`INSERT INTO app_quests (id, project_id, project_key, app, env, slug, title, why, steps, badge_name, url, status, created_at, updated_at)
+            const written = await s.db.maybe(`INSERT INTO app_quests (id, project_id, project_key, app, env, slug, title, why, steps, badge_name, url, status, created_at, updated_at)
                               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $13)
                               ON CONFLICT (id) DO UPDATE SET app = excluded.app, env = excluded.env, title = excluded.title, why = excluded.why,
-                                  steps = excluded.steps, badge_name = excluded.badge_name, url = excluded.url, status = excluded.status, updated_at = excluded.updated_at`,
+                                  steps = excluded.steps, badge_name = excluded.badge_name, url = excluded.url, status = excluded.status, updated_at = excluded.updated_at
+                              WHERE NOT (app_quests.env = 'production' AND excluded.env = 'sandbox')
+                              RETURNING (xmax <> 0) AS replaced`,
             [id, projectId, key, principal.requester, env, slug, body.title, body.why || null, JSON.stringify(body.steps), body.badge.name, body.url || null, status, at]);
+            if (!written) return LIVE_SLUG;   // a production quest took the slug between the read and the write
             badgeNames.set(id, body.badge.name);
             if (env === 'production' && status === 'active') await ensureSubscribed(key);
             if (env === 'production' && status === 'active' && glyphs) {
                 void glyphs.request(glyphs.nameForBadge(id), `${body.badge.name}: ${body.title}. ${body.why || 'A quest made by an OpenVibe app.'}`);
             }
-            return { status: existed ? 200 : 201, row: await s.db.maybe('SELECT * FROM app_quests WHERE id = $1', [id]) };
+            return { status: written.replaced ? 200 : 201, row: await s.db.maybe('SELECT * FROM app_quests WHERE id = $1', [id]) };
         },
 
         async listForProject(projectId) {
             return s.db.many('SELECT * FROM app_quests WHERE project_id = $1 ORDER BY created_at', [projectId]);
         },
 
-        /** Retire one (its completions and badges stay). → the row, or null. */
-        async retire(projectId, slug) {
-            const key = projectKey(projectId);
-            if (!key) return null;
-            return s.db.maybe("UPDATE app_quests SET status = 'retired', updated_at = $3 WHERE project_key = $1 AND slug = $2 RETURNING *", [key, String(slug), iso()]);
+        /** Retire one (its completions and badges stay); a sandbox token retires only sandbox quests.
+         *  → { row } | { status, code, detail } */
+        async retire(principal, slug) {
+            const key = projectKey(principal && principal.project);
+            if (!key) return NOT_FOUND;
+            const sandbox = envOf(principal) === 'sandbox';
+            const row = await s.db.maybe(`UPDATE app_quests SET status = 'retired', updated_at = $3 WHERE project_key = $1 AND slug = $2
+                                          ${sandbox ? "AND env = 'sandbox'" : ''} RETURNING *`, [key, String(slug), iso()]);
+            if (row) return { row };
+            if (sandbox && await s.db.maybe('SELECT id FROM app_quests WHERE project_key = $1 AND slug = $2', [key, String(slug)])) return LIVE_SLUG;
+            return NOT_FOUND;
         },
 
         /** The active production app quests with a step that counts this event (in `db`, the delivery's transaction). */

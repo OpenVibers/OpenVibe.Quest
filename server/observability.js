@@ -41,6 +41,7 @@ function createServiceReadiness({ s, config, valkey = null, release = null, sso 
                 name: 'oauth_client', required: true,
                 check: async () => {
                     if (!config.oauth.clientSecret) return 'OV_OAUTH_CLIENT_SECRET unset: sign-in cannot complete';
+                    if (config.drill) return { skipped: 'restore drill: Network client not probed' };
                     if (!sso) return true;
                     // 'invalid': the Network refuses this client, so a deploy with a wrong secret fails at once.
                     // 'unknown' (the Network did not answer the probe) leaves readiness alone.

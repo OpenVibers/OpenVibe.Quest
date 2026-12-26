@@ -316,3 +316,9 @@ td[data-label="Event"] code { overflow-wrap: normal; }
 
 /* Task 88 (12-16): daily quest action rows show a keyboard focus ring (#2100). */
 .q-daily-steps a:focus-visible { outline: 2px solid var(--accent, #678cff); outline-offset: 2px; }
+/* Views (openvibe-shared ov-views): the place is out of the line until it has a number, then it reads like the words
+   beside it: the kit card's meta line, a list card's title line (after its state, where the row has room) or a page's
+   "On …" line. */
+.q-views:empty { display: none; }
+.quest-main > .q-views { margin-left: 8px; font-size: .8rem; font-weight: 600; color: var(--text-muted, #7386a3); vertical-align: middle; white-space: nowrap; }
+p.muted > .q-views { margin-left: .5em; vertical-align: -.1em; white-space: nowrap; }

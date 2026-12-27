@@ -142,8 +142,8 @@ function appKitCard(q) {
 }
 
 /** The SVG for a badge card (render/badge-art.js): a quest's, a series' (its count on the medal) or an app quest's. */
-const badgeSvg = (quest) => art.svg({ hue: hueOf(quest.id), mark: art.initials(quest.reward.badge.name || quest.title), icon: icons.badge(quest.reward.badge.id, quest), name: quest.reward.badge.name });
-const seriesSvg = (series) => art.svg({ hue: hueOf(series.id), mark: String(series.quests.length), icon: 'layers', name: `${series.quests.length} quests, a badge each` });
+const badgeSvg = (quest, shape) => art.svg({ shape, hue: hueOf(quest.id), mark: art.initials(quest.reward.badge.name || quest.title), icon: icons.badge(quest.reward.badge.id, quest), name: quest.reward.badge.name });
+const seriesSvg = (series, shape) => art.svg({ shape, hue: hueOf(series.id), mark: String(series.quests.length), icon: 'layers', name: `${series.quests.length} quests, a badge each` });
 
 /** "Earned by 3 people": how many have a quest's badge (a count, never who), or nothing at 0. */
 function earnedBy(n) {

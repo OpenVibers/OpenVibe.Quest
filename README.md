@@ -226,8 +226,10 @@ needed. `npm run test:pg` runs the same suite through PostgreSQL and PgBouncer. 
   and `QUEST_ITEMS=off` grants nothing.
 - [test/account-data.test.js](test/account-data.test.js) — an export carries only the person's own progress,
   completions and badges; a deletion erases them whole and confirms the counts; a redelivery changes nothing.
-- [test/security-secrets.test.js](test/security-secrets.test.js) — the OAuth client secret never appears in a
-  response, the database or a log line, over every route and hostile input.
+- [test/security-secrets.test.js](test/security-secrets.test.js) — the OAuth client and events secrets never appear
+  in a response, the database or a log line, over every route, the Markdown twin of every page (all three ways to
+  ask for one, as GET and HEAD), the agent manifests (GET and HEAD), a real sign-in, refresh and sign-out with that
+  client secret, and hostile input.
 - [test/security-session.test.js](test/security-session.test.js) — a FedCM assertion, app, service or internal token
   is never accepted as a session cookie.
 - [test/caller-limits.test.js](test/caller-limits.test.js) — past its budget a caller gets 429 problem+json with

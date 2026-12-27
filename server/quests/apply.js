@@ -86,7 +86,7 @@ function personOf(event) {
  * with outcome 'ignored:subject' | 'ignored:type' | 'progress' | 'completed'. `completed` is what the caller
  * still has to do about OpenCoins.
  */
-async function apply(db, event, { at, newId, appQuests = null }) {
+async function apply(db, event, { at, newId, appQuests = null, outbox = null }) {
     const subject = personOf(event);
     if (!subject) return { subject: null, outcome: 'ignored:subject', completed: [] };
     const quests = [...catalog.forEvent(event), ...(appQuests ? await appQuests.forEvent(db, event) : [])];
@@ -111,6 +111,7 @@ async function apply(db, event, { at, newId, appQuests = null }) {
         });
         if (!row) continue;   // lost a race with another delivery: it owns the completion
         await store.awardBadge(db, { subject, badgeId: quest.reward.badge.id, questId: quest.id, at });
+        await require('./achievements').publish(db, outbox, quest, row);
         completed.push(row);  // the completion row: id, subject, quest_id, coins, coins_state, …
     }
     return { subject, outcome: completed.length ? 'completed' : 'progress', completed };

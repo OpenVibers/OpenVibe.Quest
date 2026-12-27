@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Publish first-party completion cards through the transactional SDK outbox; expose hourly achievement groups and embed their shared Community discussion on quest pages.
+
 - Show views on every public quest, series and live app quest card and page through openvibe-shared's view counter (one ref per item, `quest:badge:<badge id>` or `quest:series:<id>`); retired and sandbox app quests and the private quest log carry none.
 - Pin Shared 4.532.0, whose view counter sends the open a page's `data-ov-view-open` marks, so a direct visit to a public quest, series or app quest reaches Media.
 - Refuse (409 `quest.production_slug`) a sandbox token that saves or retires an app quest under a live production quest's slug; it used to overwrite the live quest into sandbox, 404 its public page and stop its progress.

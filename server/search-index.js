@@ -15,7 +15,7 @@ const { createServiceOutbox } = require('openvibe-sdk/events');
 const { createSearchFeed } = require('openvibe-publishing/search-feed');
 const catalog = require('./quests/catalog');
 
-const EVENT_TYPES = ['quest.index_document.upserted', 'quest.index_document.deleted'];
+const EVENT_TYPES = ['quest.completed', 'quest.index_document.upserted', 'quest.index_document.deleted'];
 const START_DELAY_MS = 60_000;
 const INTERVAL_MS = 6 * 3_600_000;
 

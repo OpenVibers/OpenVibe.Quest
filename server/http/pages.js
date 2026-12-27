@@ -373,6 +373,13 @@ ${completion ? html`<div class="notice ok" role="status">Completed on <strong><t
         });
     });
 
+    r.get('/achievements/:id', async (req, res) => {
+        const item = await require('../quests/achievements').read(s.db, req.params.id, config.baseUrl);
+        if (!item) return page(req, res, { title: 'Achievement not found', body: html`<h1>Achievement not found</h1>` }, 404);
+        return page(req, res, { title: item.title, sharedScripts: ['ov-home.js'],
+            body: html`<h1>Quest achievement</h1>${require('../render/achievements').card(item)}` });
+    });
+
     // ── One quest ────────────────────────────────────────────
     r.get('/quests/:id', (req, res) => {
         const quest = catalog.byId(req.params.id);
@@ -392,12 +399,16 @@ ${completion ? html`<div class="notice ok" role="status">Completed on <strong><t
             ]);
             return { seen: new Map(rows.map((x) => [Number(x.step), Number(x.count)])), completion, holders };
         };
-        return load().then((state) => {
+        return load().then(async (state) => {
+            const achievements = require('../quests/achievements');
+            const group = req.query.achievement || (state && state.completion && achievements.groupId(viewer.subject, state.completion.completed_at));
+            const candidate = group ? await achievements.read(s.db, group, config.baseUrl) : null;
+            const item = candidate && candidate.achievements.some((a) => a.url.split('?')[0].endsWith(`/quests/${quest.id}`)) ? candidate : null;
             // A completion means every step reached its target, even if no progress row was written for this step.
             const seen = state ? (state.completion ? new Map(quest.steps.map((s, i) => [i, s.count])) : state.seen) : null;
             return page(req, res, {
                 index: true, cache: mine ? null : PUBLIC_CACHE, viewOpen: quests.viewRef(quest),
-                title: quest.title,
+                title: quest.title, sharedScripts: item ? ['ov-home.js'] : [],
                 description: questDescription(quest),
                 crumbs: [{ label: 'Quests', href: '/' }, { label: quest.title }],
                 body: html`<h1>${quest.title}</h1>
@@ -415,6 +426,7 @@ ${quest.steps.map((step, i) => quests.progress(step.label, seen.get(i) || 0, ste
 ${state && state.completion ? html`<div class="notice ok" role="status">Completed on <strong><time datetime="${state.completion.completed_at}">${String(state.completion.completed_at).slice(0, 10)}</time></strong>. Badge earned: <strong>${quest.reward.badge.name}</strong>${coinsUi.coinsEnabled && state.completion.coins_state === 'credited' ? html`, and its OpenCoins are in your wallet` : ''}.</div>` : html`<p><a href="/me">Your quest log</a> keeps your progress.</p>`}
 ${quests.terms()}
 ${quests.coinsNote(coinsUi)}
+${item ? require('../render/achievements').card(item) : ''}
 <p><a href="/quests">All quests</a></p>`,
             });
         });
@@ -576,8 +588,7 @@ view counter like everything else on OpenVibe. Quest stores none of it, and a vi
 <li>one row per quest you completed, with when, and what happened to its OpenCoins;</li>
 <li>one row per badge you were awarded, with the date.</li>
 </ul>
-<p>The only thing anyone else can read about you is that badge list: GET /api/v1/profiles/${'<subject>'}/badges
-answers the badge's id, its name and the date, and nothing else — no counts, no progress, no completions, no person.</p>
+<p>Your public badge list is available at GET /api/v1/profiles/${'<subject>'}/badges. It returns the badge's id, its name and the date. Completed first-party quests also appear as public achievement cards, grouped by person and hour, with their quest titles and rewards. Your unfinished progress stays private.</p>
 
 <h2>Rewards</h2>
 <p>A quest pays a <strong>badge</strong> — a text label on your profile, awarded once — and, when OpenCoins are on,

@@ -188,6 +188,7 @@ See [.env.example](.env.example) for every name. Required in production: `OV_OAU
 | `QUEST_EVENTS_SECRET` | unset | signs the Events deliveries (32+ characters; comma-separated for rotation). Unset turns the consumer off (503) and the quest log then never moves |
 | `QUEST_EVENTS_URL` | unset | OpenVibe.Events' base URL, used once at boot to create the subscriptions for the catalog's events |
 | `QUEST_EVENTS_ENDPOINT` | `http://127.0.0.1:<port>/internal/events` | the endpoint the subscriptions name |
+| `QUEST_ACHIEVEMENT_CARDS` | `off` | `on` sends a public `quest.completed` for each first-party completion and serves `/achievements/:id` and the card on a quest page; leave off until Events accepts the topic and Network, Community and Shared render the card |
 | `QUEST_COINS` | `off` | `on` credits rewards through Network's wallet; `off` records completions with `coins_state=skipped` and the pages say the rewards start soon |
 | `QUEST_COINS_DAILY_CAP` | `50` | OpenCoins per person per UTC day; over it a completion is skipped with the reason |
 | `QUEST_COINS_GLOBAL_DAILY_CAP` | `5000` | OpenCoins for everyone together per UTC day |

@@ -131,7 +131,7 @@ function createApi(ctx) {
     r.get('/step-types', limits.reads('quest.step_type.read'), async (_req, res) => res.json({ step_types: await ctx.daily.allTypes() }));
 
     r.get('/achievements/:id', limits.reads('quest.quests.read'), async (req, res) => {
-        const card = await require('../quests/achievements').read(s.db, req.params.id, config.baseUrl);
+        const card = config.achievementCards ? await require('../quests/achievements').read(s.db, req.params.id, config.baseUrl) : null;
         if (!card) return problem(req, res, 404, 'quest.not_found', 'No public achievement here.');
         return res.json({ item: card });
     });

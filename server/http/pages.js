@@ -374,7 +374,7 @@ ${completion ? html`<div class="notice ok" role="status">Completed on <strong><t
     });
 
     r.get('/achievements/:id', async (req, res) => {
-        const item = await require('../quests/achievements').read(s.db, req.params.id, config.baseUrl);
+        const item = config.achievementCards ? await require('../quests/achievements').read(s.db, req.params.id, config.baseUrl) : null;
         if (!item) return page(req, res, { title: 'Achievement not found', body: html`<h1>Achievement not found</h1>` }, 404);
         return page(req, res, { title: item.title, sharedScripts: ['ov-home.js'],
             body: html`<h1>Quest achievement</h1>${require('../render/achievements').card(item)}` });
@@ -401,7 +401,7 @@ ${completion ? html`<div class="notice ok" role="status">Completed on <strong><t
         };
         return load().then(async (state) => {
             const achievements = require('../quests/achievements');
-            const group = req.query.achievement || (state && state.completion && achievements.groupId(viewer.subject, state.completion.completed_at));
+            const group = config.achievementCards && (req.query.achievement || (state && state.completion && achievements.groupId(viewer.subject, state.completion.completed_at)));
             const candidate = group ? await achievements.read(s.db, group, config.baseUrl) : null;
             const item = candidate && candidate.achievements.some((a) => a.url.split('?')[0].endsWith(`/quests/${quest.id}`)) ? candidate : null;
             // A completion means every step reached its target, even if no progress row was written for this step.
@@ -553,7 +553,7 @@ ${started.length ? html`<ul class="q-progress-list">${started.map((q) => html`<l
 </section><aside class="q-log-badges" aria-labelledby="q-your-badges"><div class="q-section-head"><div><p class="q-eyebrow">THE COLLECTION</p><h2 id="q-your-badges">Your badges</h2></div><span>${badges.length} earned</span></div><p>Each badge marks a quest you finished. Tap one for its story and a link to share it.</p>
 ${badges.length ? html`<ul class="q-badge-grid">${badges.map((b) => badgeTile(b))}</ul>` : raw(kit.empty({ icon: 'spark', title: 'No badges yet', text: 'Finish a quest to earn your first badge.', action: { href: '/quests', label: 'Pick a quest', icon: 'spark' } }))}
 <details class="q-locked-fold"><summary>${locked.length} badges still to earn</summary><ul class="q-badge-grid">${locked.map((q) => badgeTile(q, true))}</ul></details>
-<p class="q-badge-privacy">Anyone can see which badges you earned and when (<a href="/api/v1/profiles/${subject}/badges">your public badge list</a>). Your progress stays private.</p></aside></div>
+<p class="q-badge-privacy">Anyone can see which badges you earned and when (<a href="/api/v1/profiles/${subject}/badges">your public badge list</a>).${config.achievementCards ? ' Each quest you complete is also shared as a public achievement card that anyone can reply to.' : ''} Your progress stays private.</p></aside></div>
 <div class="q-log-foot">${quests.coinsNote(coinsUi)}${coinsUi.coinsEnabled ? html`<p class="muted">Credited today: <strong>${creditedToday}</strong> of ${coinsUi.dailyCap} OpenCoins.</p>` : ''}</div>${yourStuff(req)}</div>`,
         });
     });
@@ -588,8 +588,16 @@ view counter like everything else on OpenVibe. Quest stores none of it, and a vi
 <li>one row per quest you completed, with when, and what happened to its OpenCoins;</li>
 <li>one row per badge you were awarded, with the date.</li>
 </ul>
-<p>Your public badge list is available at GET /api/v1/profiles/${'<subject>'}/badges. It returns the badge's id, its name and the date. Completed first-party quests also appear as public achievement cards, grouped by person and hour, with their quest titles and rewards. Your unfinished progress stays private.</p>
-
+${config.achievementCards ? html`<p>Your public badge list is available at GET /api/v1/profiles/${'<subject>'}/badges. It returns the badge's id, its name and the date.</p>
+<p>Each time you complete a first-party quest, Quest also sends a public event (<code>quest.completed</code>) through
+OpenVibe.Events. It names you, the quest, when you finished it and its rewards. OpenVibe.Network shows it as an
+achievement card, OpenVibe.Chat announces it in Global, and anyone can reply to it in its OpenVibe.Community
+discussion. Cards are grouped by person and hour, and each group has a public page here under /achievements/. Your
+unfinished progress stays private. When you delete your account, Quest erases your completions and every copy of
+these events it still holds, and your achievement pages stop answering.</p>
+` : html`<p>The only thing anyone else can read about you is that badge list: GET /api/v1/profiles/${'<subject>'}/badges
+answers the badge's id, its name and the date, and nothing else — no counts, no progress, no completions, no person.</p>
+`}
 <h2>Rewards</h2>
 <p>A quest pays a <strong>badge</strong> — a text label on your profile, awarded once — and, when OpenCoins are on,
 <strong>OpenCoins</strong>. OpenCoins are loyalty points credited through OpenVibe.Network's wallet. They are

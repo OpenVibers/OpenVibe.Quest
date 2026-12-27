@@ -20,6 +20,11 @@ function load(env = process.env) {
     return {
         service: 'quest',
         guidedTodayEnabled: String(env.QUEST_GUIDED_TODAY || '').toLowerCase() === 'on',
+        // Public achievement cards (server/quests/achievements.js): quest.completed through the outbox, the
+        // /achievements/:id group and the card on a quest page. Off by default: Events must accept the topic and
+        // Network, Community and Shared must render the card before this is turned on (Contracts
+        // docs/achievement-cards.md), or Events refuses each card for good and the pages show a card with no discussion.
+        achievementCards: String(env.QUEST_ACHIEVEMENT_CARDS || 'off').toLowerCase() === 'on',
         port,
         host: env.HOST || '127.0.0.1',
         nodeEnv,

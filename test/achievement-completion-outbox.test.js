@@ -5,7 +5,7 @@ const { signDeliveryHeaders } = require('openvibe-sdk/events');
 const { boot, check, done } = require('./helpers/boot');
 const SECRET = 'achievement-test-events-secret-0123456789';
 (async () => {
-    const t = await boot({ env: { QUEST_EVENTS_SECRET: SECRET } });
+    const t = await boot({ env: { QUEST_EVENTS_SECRET: SECRET, QUEST_ACHIEVEMENT_CARDS: 'on' } });
     try {
         const user = t.network.addUser('quester');
         const at = new Date().toISOString();

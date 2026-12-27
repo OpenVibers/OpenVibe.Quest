@@ -79,7 +79,7 @@ async function createApp(opts = {}) {
     const appQuests = require('./quests/app-quests').createAppQuests({ s, glyphs, log });
     const daily = createDaily({ s, config, coins, glyphs, fetchImpl, aiGenerate: opts.aiGenerate, log });
     const searchIndex = opts.searchIndex || createSearchIndex({ config, s, log });
-    const eventsConsumer = createEventsConsumer({ db: s.db, s, secrets: config.events.secrets, coins, items, accountData, accountSend, appQuests, outbox: searchIndex.outbox, daily, now: s.now, log });
+    const eventsConsumer = createEventsConsumer({ db: s.db, s, secrets: config.events.secrets, coins, items, accountData, accountSend, appQuests, outbox: config.achievementCards ? searchIndex.outbox : null, daily, now: s.now, log });
     // The quests in OpenVibe.Search (./search-index.js), swept on its own timer once server/index.js starts it.
     const ctx = { config, s, keys, sso, principal, levels, coins, testSubjects, items, daily, glyphs, eventsConsumer, accountData, accountSend, searchIndex, appQuests, log };
 

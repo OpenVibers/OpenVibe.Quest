@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Publish first-party completion cards through the transactional SDK outbox; expose hourly achievement groups and embed their shared Community discussion on quest pages.
+- Publish first-party completion cards through the transactional SDK outbox; expose hourly achievement groups and embed their shared Community discussion on quest pages. All of it waits for `QUEST_ACHIEVEMENT_CARDS=on` (off by default); the privacy text then says a public event goes out for every completion, and an account deletion drops the person's queued and sent card events.
 
 - Show views on every public quest, series and live app quest card and page through openvibe-shared's view counter (one ref per item, `quest:badge:<badge id>` or `quest:series:<id>`); retired and sandbox app quests and the private quest log carry none.
 - Pin Shared 4.532.0, whose view counter sends the open a page's `data-ov-view-open` marks, so a direct visit to a public quest, series or app quest reaches Media.

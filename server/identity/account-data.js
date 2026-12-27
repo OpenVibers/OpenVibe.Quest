@@ -37,9 +37,19 @@ const TABLES = [
     { table: 'daily_ai_choices', subject: 'subject', file: 'daily-ai-choices.json' },
 ];
 
+/**
+ * The person's quest.completed events in this service's outbox (server/quests/achievements.js), sent or not: each
+ * names them and what they finished. A deletion drops them in the same transaction, so a card still waiting for the
+ * relay never goes out after the account is gone. Downstream copies follow network.account.deleted on their own.
+ */
+async function eraseAchievementEvents(t, subjects, { erased, add }) {
+    add(erased, 'achievement_events', await t.exec(`DELETE FROM event_outbox WHERE envelope->>'event_type' = 'quest.completed'
+        AND envelope->'payload'->>'person' = ANY($1::text[])`, [subjects]));
+}
+
 /** The account-data handle for Quest's store (server/db.js createStore). */
 function create({ db, note = null, log = console } = {}) {
-    return createAccountData({ db, service: 'quest', tables: TABLES, note, log });
+    return createAccountData({ db, service: 'quest', tables: TABLES, extraErase: eraseAchievementEvents, note, log });
 }
 
 module.exports = { create, TABLES, TOPICS };

@@ -79,6 +79,7 @@ function renderPage(o) {
         ? html`<nav class="crumbs" aria-label="Breadcrumbs">${o.crumbs.map((c, i) => html`${i ? ' / ' : ''}${c.href ? html`<a href="${c.href}">${c.label}</a>` : c.label}`)}</nav>`
         : '';
     const scripts = (o.scripts || []).map((rel) => html`<script src="${asset(rel)}" defer></script>`);
+    for (const name of o.sharedScripts || []) scripts.push(html`<script src="${ovServe.url(name)}" defer></script>`);
     return shell.page({
         name: SITE_NAME,
         lang: 'en',

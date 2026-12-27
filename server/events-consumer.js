@@ -44,7 +44,7 @@ const CONSUMER = 'quest';
 const TOPICS = Object.freeze([...catalog.EVENT_TYPES, ...accountDataLib.TOPICS]);
 const EVENT_ID_RE = /^evt_[0-9A-HJKMNP-TV-Z]{26}$/;
 
-function createEventsConsumer({ db, s, secrets = [], coins = null, items = null, accountData = null, accountSend = null, appQuests = null, daily = null, now = () => Date.now(), log = console }) {
+function createEventsConsumer({ db, s, secrets = [], coins = null, items = null, accountData = null, accountSend = null, appQuests = null, outbox = null, daily = null, now = () => Date.now(), log = console }) {
     const keys = (secrets || []).filter((x) => typeof x === 'string' && x.length >= 32);
     // Receipts (quest_event_inbox) are in migrations/0002_quest.sql.
     const inbox = createPgInbox(db, { table: 'quest_event_inbox', now });
@@ -85,7 +85,7 @@ function createEventsConsumer({ db, s, secrets = [], coins = null, items = null,
         let outcome;
         try {
             const r = await inbox.once(CONSUMER, event.event_id, async (t) => {
-                const applied = await apply(t, event, { at: new Date(now()).toISOString(), newId: s.newId, appQuests });
+                const applied = await apply(t, event, { at: new Date(now()).toISOString(), newId: s.newId, appQuests, outbox });
                 if (daily) applied.dailySubject = await daily.recordEvent(t, event);
                 return applied;
             });

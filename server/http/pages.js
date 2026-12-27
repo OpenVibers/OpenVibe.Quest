@@ -330,11 +330,11 @@ ${quests.coinsNote(coinsUi)}
 
     // ── A badge's picture (render/badge-art.js): the home's cards show the badge each quest pays ──
     const sendSvg = (req, res, body) => res.status(200).type('image/svg+xml').set('Cache-Control', cache.assetHeaders(req.path, { maxAge: 86400 })).send(body);
-    r.get('/quests/:id/badge.svg', (req, res, next) => { const q = catalog.byId(req.params.id); return q ? sendSvg(req, res, quests.badgeSvg(q)) : next(); });
-    r.get('/series/:id/badge.svg', (req, res, next) => { const x = catalog.seriesById(req.params.id); return x ? sendSvg(req, res, quests.seriesSvg(x)) : next(); });
+    r.get('/quests/:id/badge.svg', (req, res, next) => { const q = catalog.byId(req.params.id); return q ? sendSvg(req, res, quests.badgeSvg(q, req.query.shape)) : next(); });
+    r.get('/series/:id/badge.svg', (req, res, next) => { const x = catalog.seriesById(req.params.id); return x ? sendSvg(req, res, quests.seriesSvg(x, req.query.shape)) : next(); });
     r.get('/apps/quests/:id/badge.svg', async (req, res, next) => {
         const q = ctx.appQuests ? await ctx.appQuests.byId(req.params.id) : null;
-        return q && q.env === 'production' && q.status === 'active' ? sendSvg(req, res, quests.badgeSvg(q)) : next();
+        return q && q.env === 'production' && q.status === 'active' ? sendSvg(req, res, quests.badgeSvg(q, req.query.shape)) : next();
     });
 
     // ── An app quest (server/quests/app-quests.js) ──────────

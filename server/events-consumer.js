@@ -118,12 +118,12 @@ function createEventsConsumer({ db, s, secrets = [], coins = null, items = null,
 }
 
 /** Create any missing subscription for TOPICS at Events (idempotent; retried in the background at boot). */
-function startSubscriptions({ config, port, secret, eventsUrl = config.events.url, fetchImpl = globalThis.fetch, log = console }) {
+function startSubscriptions({ config, port, secret, eventsUrl = config.events.url, fetchImpl = globalThis.fetch, log = console, delays = [0, 10_000, 60_000, 5 * 60_000, 15 * 60_000] }) {
     if (!eventsUrl || !secret || !config.oauth.clientSecret || process.env.QUEST_EVENTS_SUBSCRIBE === '0') return null;
     const base = String(eventsUrl).replace(/\/+$/, '');
     // The Meme topic is declared in Contracts #444. Subscribe after Events has pinned that release;
     // an unknown topic would stop the entire subscription pass before later topics are registered.
-    const topics = TOPICS.filter((topic) => topic !== 'meme.caption.created' || config.events.memeEnabled);
+    const topics = TOPICS.filter((topic) => catalog.receives(config, topic));
     const endpoint = config.events.endpoint || `http://127.0.0.1:${port}/internal/events`;
     const tokens = serviceAuth.createTokenClient({ tokenUrl: `${config.networkInternalUrl}/oauth/token`, clientId: config.oauth.clientId, clientSecret: config.oauth.clientSecret, audience: 'openvibe.events', scope: 'events.subscription.manage', fetchImpl });
     const call = async (method, path, body) => {
@@ -142,7 +142,6 @@ function startSubscriptions({ config, port, secret, eventsUrl = config.events.ur
             if (r.ok) log.log(`[Events consumer] subscription created: ${r.body.id} (topic ${topic}, endpoint ${endpoint})`);
         }
     };
-    const delays = [0, 10_000, 60_000, 5 * 60_000, 15 * 60_000];
     let i = 0;
     let timer = null;
     let stopped = false;

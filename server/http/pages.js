@@ -142,7 +142,7 @@ function createPageRoutes(ctx) {
         { q: 'What is OpenVibe.Quest?', a: `One quest log for the OpenVibe sites. It counts what you really do on ${siteCount} of them, like going live, posting in the forum or publishing a world, and pays a badge for each quest you finish.` },
         { q: 'How do I start?', a: 'Use the OpenVibe sites while signed in to your OpenVibe account: what you do there counts, with nothing to join first. Sign in here to see your quest log and your badges.' },
         { q: 'What are OpenCoins?', a: 'Loyalty points credited to your OpenVibe.Network wallet when a quest pays them, within a daily cap. They are never money and never Vibes.' },
-        { q: 'What does Quest track about me?', a: 'Only the events listed under How it works, one per real action. No page views, no clicks, no watch time and nothing you wrote. Private chat rooms and direct messages never reach Quest.' },
+        { q: 'What does Quest track about me?', a: 'For your quests, only the events listed under How it works, one per real action: no page views, no clicks, no watch time and nothing you wrote. How often a public quest is seen is counted by OpenVibe.Media\'s view counter, as on every OpenVibe site, and never moves a quest. Private chat rooms and direct messages never reach Quest.' },
         { q: 'Can other people see my progress?', a: 'No. Your log is yours alone. The only public part is your badge list: each badge\'s name and the date you earned it.' },
         { q: 'Can developers add quests?', a: 'Yes. A developer app defines quests on its own events with an app token through the OpenVibe SDK. They pay a badge named for the app, never OpenCoins.' },
     ];
@@ -169,15 +169,18 @@ function createPageRoutes(ctx) {
     // One renderer for the home (where its title is the page's h1) and the catalog (an h2): they were two cards
     // with different markup, wording and dates for the same quest.
     function dailyCardOf(req, daily, approvedGlyphs, tag = 'h1') {
-        const stepCount = daily.steps.length;
+        // A step Quest can no longer count today (server/quests/daily.js) is said so, and is not counted as owed.
+        const skipped = (step) => step.available === false;
+        const stepCount = daily.steps.filter((x) => !skipped(x)).length;
+        const skippedCount = daily.steps.length - stepCount;
         const doneCount = daily.steps.filter((x) => x.done).length;
         const finishedToday = Number(daily.finished_today) || 0;
         return html`<section class="q-daily" aria-labelledby="daily-title">
 <header class="q-daily-head"><span class="q-daily-icon">${icons.glyph('spark', 28, approvedGlyphs.get(nameForDaily(daily.date)))}</span><p class="q-daily-kicker"><b>Today's quest</b><time datetime="${daily.date}">${dayWords(daily.date)}</time></p></header>
 ${raw(`<${tag} id="daily-title" class="q-daily-title">`)}${daily.title}${raw(`</${tag}>`)}<p class="q-daily-story">${daily.story}</p>
-<ol class="q-daily-steps">${daily.steps.map((step) => html`<li${step.done ? raw(' class="is-done"') : ''}><a href="${step.href}"><span class="q-daily-ic">${icons.plain(step.done ? 'check' : icons.topic(step.event_type, step.site), 24)}</span><span class="q-daily-t"><b>${step.sentence}</b><small>${step.done ? 'Done · ' : ''}${step.site}</small></span><span class="q-daily-go" aria-hidden="true"></span></a></li>`)}</ol>
+<ol class="q-daily-steps">${daily.steps.map((step) => html`<li${step.done ? raw(' class="is-done"') : skipped(step) ? raw(' class="is-skipped"') : ''}><a href="${step.href}"><span class="q-daily-ic">${icons.plain(step.done ? 'check' : skipped(step) ? 'skip' : icons.topic(step.event_type, step.site), 24)}</span><span class="q-daily-t"><b>${step.sentence}</b><small>${step.done ? 'Done · ' : skipped(step) ? 'Skipped: not counted today · ' : ''}${step.site}</small></span><span class="q-daily-go" aria-hidden="true"></span></a></li>`)}</ol>
 <p class="q-daily-foot">${signedIn(req)
-        ? html`<span class="q-daily-bar" role="progressbar" aria-label="Steps done today" aria-valuemin="0" aria-valuemax="${stepCount}" aria-valuenow="${doneCount}" style="--n:${stepCount}">${daily.steps.map((x) => html`<i${x.done ? raw(' class="is-on"') : ''}></i>`)}</span><span class="q-daily-done">${doneCount === stepCount ? html`<b>All ${stepCount} done</b> · come back tomorrow` : doneCount ? html`<b>${doneCount} of ${stepCount} done</b> today` : html`<b>0 of ${stepCount} done</b> · start with any step`}</span>${Number(daily.streak) > 1 ? html`<span>${daily.streak}-day streak</span>` : ''}`
+        ? html`<span class="q-daily-bar" role="progressbar" aria-label="Steps done today" aria-valuemin="0" aria-valuemax="${stepCount}" aria-valuenow="${doneCount}" style="--n:${stepCount}">${daily.steps.filter((x) => !skipped(x)).map((x) => html`<i${x.done ? raw(' class="is-on"') : ''}></i>`)}</span><span class="q-daily-done">${stepCount && doneCount >= stepCount ? html`<b>All ${stepCount} done</b> · come back tomorrow` : doneCount ? html`<b>${doneCount} of ${stepCount} done</b> today` : html`<b>0 of ${stepCount} done</b> · start with any step`}${skippedCount ? ` · ${skippedCount} skipped` : ''}</span>${Number(daily.streak) > 1 ? html`<span>${daily.streak}-day streak</span>` : ''}`
         : html`<a class="ovk-btn ovk-btn--primary" href="/auth/login?next=${encodeURIComponent(req.path || '/')}">Sign in to track it</a>`}${finishedToday ? html`<span class="q-daily-n">${finishedToday.toLocaleString('en-US')} ${finishedToday === 1 ? 'person' : 'people'} finished today</span>` : ''}</p></section>`;
     }
 
@@ -246,7 +249,7 @@ ${raw(kit.rail({ id: 'be-first', wrap: true, title: 'Nobody has these badges yet
 ${raw(kit.rail({ id: 'app-quests', wrap: true, title: 'Made by apps', more: { href: '/quests#app-quests', label: 'See all' }, items: appList.map(quests.appKitCard) }))}
 </section>
 <section class="sc-sec q-folds" id="how-it-works" aria-labelledby="how-it-works-h"><h2 id="how-it-works-h">How it works</h2>
-<p class="sc-lede">Quest runs no activities of its own: it counts what the sites already report, one count per real action. Nothing else is tracked: no page views, no clicks, no watch time and no content you wrote.</p>
+<p class="sc-lede">Quest runs no activities of its own: it counts what the sites already report, one count per real action. Nothing else moves a quest: no page views, no clicks, no watch time and no content you wrote.</p>
 ${fold({ id: 'how-progress-works', title: 'From what you do to a badge', meta: '4 steps', body: html`<ol class="q-steps">
 <li><strong>You do something on a site.</strong> Go live on OpenVibe.Live, reply in a forum thread, publish a creator world on OpenVibe.Games.</li>
 <li><strong>The site reports it.</strong> The site sends the event it already emits to OpenVibe.Events, with the person named by the event's own schema.</li>
@@ -350,12 +353,12 @@ ${quests.coinsNote(coinsUi)}
         const seen = new Map(rows.map((x) => [Number(x.step), Number(x.count)]));
         const shown = completion ? new Map(quest.steps.map((s, i) => [i, s.count])) : seen;
         return page(req, res, {
-            index: quest.status === 'active', cache: mine ? null : PUBLIC_CACHE,
+            index: quest.status === 'active', cache: mine ? null : PUBLIC_CACHE, viewOpen: quests.viewRef(quest),
             title: quest.title, description: quest.why || `${quest.title}: a quest an OpenVibe app made.`,
             crumbs: [{ label: 'Quests', href: '/' }, { label: 'Made by apps', href: '/quests#app-quests' }, { label: quest.title }],
             body: html`<h1>${quest.title}</h1>
 ${quest.why ? html`<p class="lede">${quest.why}</p>` : ''}
-<p class="muted">Made by an OpenVibe developer app (project <code>${quest.project_id}</code>)${quest.url ? html` · <a href="${quest.url}" rel="nofollow noopener">Where to do it</a>` : ''}.${quest.status === 'retired' ? ' Retired: it no longer counts.' : ''}</p>
+<p class="muted">Made by an OpenVibe developer app (project <code>${quest.project_id}</code>)${quest.url ? html` · <a href="${quest.url}" rel="nofollow noopener">Where to do it</a>` : ''}.${quest.status === 'retired' ? ' Retired: it no longer counts.' : ''}${quests.viewCount(quests.viewRef(quest), { own: true })}</p>
 <p>${quests.stateChip(Boolean(completion), quest.status === 'retired')}</p>
 <h2>What it counts</h2>
 <ul class="steps">${quest.steps.map((step, i) => html`<li><strong>${step.label}</strong> — ${step.count}×${(shown.get(i) || 0) >= step.count ? html` <span class="done">done</span>` : ''}</li>`)}</ul>
@@ -393,13 +396,13 @@ ${completion ? html`<div class="notice ok" role="status">Completed on <strong><t
             // A completion means every step reached its target, even if no progress row was written for this step.
             const seen = state ? (state.completion ? new Map(quest.steps.map((s, i) => [i, s.count])) : state.seen) : null;
             return page(req, res, {
-                index: true, cache: mine ? null : PUBLIC_CACHE,
+                index: true, cache: mine ? null : PUBLIC_CACHE, viewOpen: quests.viewRef(quest),
                 title: quest.title,
                 description: questDescription(quest),
                 crumbs: [{ label: 'Quests', href: '/' }, { label: quest.title }],
                 body: html`<h1>${quest.title}</h1>
 <p class="lede">${quest.why}</p>
-<p class="muted">On <a href="https://${quest.site}">${siteName(quest.site)}</a>${quest.series && catalog.SERIES[quest.series] ? html`, in <a href="/series/${quest.series}">${catalog.SERIES[quest.series].title}</a>` : ''}.</p>
+<p class="muted">On <a href="https://${quest.site}">${siteName(quest.site)}</a>${quest.series && catalog.SERIES[quest.series] ? html`, in <a href="/series/${quest.series}">${catalog.SERIES[quest.series].title}</a>` : ''}.${quests.viewCount(quests.viewRef(quest), { own: true })}</p>
 <p>${quests.stateChip(Boolean(state && state.completion))}</p>
 <h2>What it counts</h2>
 <ul class="steps">${quest.steps.map((step, i) => html`<li><strong>${step.label}</strong> — ${step.count}×${seen && (seen.get(i) || 0) >= step.count ? html` <span class="done">done</span>` : ''}</li>`)}</ul>
@@ -437,13 +440,13 @@ ${quests.coinsNote(coinsUi)}
         }
         const finished = series.quests.filter((q) => completed.has(q.id)).length;
         return page(req, res, {
-            index: true, cache: mine ? null : PUBLIC_CACHE,
+            index: true, cache: mine ? null : PUBLIC_CACHE, viewOpen: quests.viewRef(series),
             title: series.title,
             description: series.why,
             crumbs: [{ label: 'Quests', href: '/' }, { label: series.title }],
             body: html`<h1>${series.title}</h1>
 <p class="lede">${series.why}</p>
-<p class="muted">On <a href="https://${series.site}">${siteName(series.site)}</a>. ${series.how} <a href="${series.href}">${series.hrefLabel}</a>.</p>
+<p class="muted">On <a href="https://${series.site}">${siteName(series.site)}</a>. ${series.how} <a href="${series.href}">${series.hrefLabel}</a>.${quests.viewCount(quests.viewRef(series), { own: true })}</p>
 ${mine ? quests.progress('Your progress', finished, series.quests.length, series.quests.length > 1 ? 'quests' : '') : ''}
 <ul class="quest-list">${series.quests.map((q) => quests.card(q, { ...coinsUi, earned: completed.has(q.id), seen: mine ? (seen.get(q.id) || new Map()) : null, completedAt: mine ? (completed.get(q.id) || null) : null }))}</ul>
 ${quests.coinsNote(coinsUi)}
@@ -519,7 +522,7 @@ each quest still needs, and the badges you have earned.</p>
             title: 'Your quest log',
             crumbs: [{ label: 'Quests', href: '/' }, { label: 'Your quest log' }],
             styles: KIT_STYLES, scripts: ['js/quest-visual.js'], localStyles: ['css/quest-visual.css'],
-            body: html`<div class="q-log"><header class="q-log-hero"><div><p class="q-eyebrow">YOUR JOURNEY ACROSS OPENVIBE</p><h1>Your quest log</h1><p>Signed in as <strong>${req.viewer.displayName || req.viewer.username || 'you'}</strong>. One log across every OpenVibe site, showing what you have done and what each quest still needs.</p></div><div class="q-log-stats"><div class="q-streak"><span class="q-flame" style="--streak:${Math.min(daily.streak || 0, 30)}" aria-hidden="true">🔥</span><strong>${daily.streak || 0}</strong><span>day streak</span></div><div class="q-today-ring" style="--progress:${daily.progress || 0}"><strong>${daily.progress || 0}<small>/3</small></strong><span>today's quest</span></div><div class="q-week-coins">${icons.glyph('coin', 24)}<strong>${Number(creditedWeek) || 0}</strong><span>OpenCoins this week</span></div></div></header>
+            body: html`<div class="q-log"><header class="q-log-hero"><div><p class="q-eyebrow">YOUR JOURNEY ACROSS OPENVIBE</p><h1>Your quest log</h1><p>Signed in as <strong>${req.viewer.displayName || req.viewer.username || 'you'}</strong>. One log across every OpenVibe site, showing what you have done and what each quest still needs.</p></div><div class="q-log-stats"><div class="q-streak"><span class="q-flame" style="--streak:${Math.min(daily.streak || 0, 30)}" aria-hidden="true">🔥</span><strong>${daily.streak || 0}</strong><span>day streak</span></div><div class="q-today-ring" style="--progress:${daily.needed ? Math.min(3, ((daily.progress || 0) * 3) / daily.needed) : 0}"><strong>${daily.progress || 0}<small>/${daily.needed ?? 3}</small></strong><span>today's quest</span></div><div class="q-week-coins">${icons.glyph('coin', 24)}<strong>${Number(creditedWeek) || 0}</strong><span>OpenCoins this week</span></div></div></header>
 <div class="q-log-columns"><section class="q-log-work" aria-labelledby="q-in-progress"><div class="q-section-head"><div><p class="q-eyebrow">KEEP GOING</p><h2 id="q-in-progress">In progress</h2></div><span>${started.length} active</span></div>
 ${started.length ? html`<ul class="q-progress-list">${started.map((q) => html`<li class="q-progress-card"><div class="q-progress-head"><span class="q-quest-tile" style="--h:${quests.hueOf(q.id)}">${icons.glyph(icons.quest(q), 30)}</span><div><a href="/quests/${q.id}" class="q-progress-title">${q.title}</a><span class="q-site-chip">${icons.glyph(icons.site(q.site), 16)}${wrappableName(siteName(q.site))}</span></div>${quests.stateChip(false)}</div><p>${q.why}</p><ul class="q-progress-steps">${q.steps.map((step, i) => { const value = Math.min((seen.get(q.id) || new Map()).get(i) || 0, step.count); return html`<li>${icons.glyph(icons.topic(step.event_type, q.site), 18)}<span>${step.label}<progress max="${step.count}" value="${value}" role="progressbar" aria-label="${step.label}" aria-valuemin="0" aria-valuemax="${step.count}" aria-valuenow="${value}" aria-valuetext="${value}/${step.count}${quests.unitOf(step) ? ` ${quests.unitOf(step)}` : ''}">${value}/${step.count}${quests.unitOf(step) ? ` ${quests.unitOf(step)}` : ''}</progress></span><b>${value >= step.count ? '✓' : `${value}/${step.count}${quests.unitOf(step) ? ` ${quests.unitOf(step)}` : ''}`}</b></li>`; })}</ul><div class="q-progress-reward">${quests.medal(q)}<span>Earn the <strong>${q.reward.badge.name}</strong> badge${q.reward.coins > 0 ? html` · ${q.reward.coins} OpenCoins${coinsUi.coinsEnabled ? '' : ' when enabled'}` : ''}</span></div></li>`)}</ul>` : raw(kit.empty({ icon: 'spark', title: 'Nothing started yet', text: 'Any of the sites you already use counts: pick a quest and its steps begin.', action: { href: '/quests', label: 'Pick a quest', icon: 'spark' } }))}
 <details class="q-completed-fold"><summary><span>Done</span><strong>${finished.length}</strong><small>completed quests</small></summary>${finished.length ? html`<ul class="quest-list">${finished.map((q) => {
@@ -559,10 +562,12 @@ counts the ones below, and takes the person from the field the event's own schem
 by guessing. An event whose person field is missing, or names a guest or a service instead of a person, is ignored
 and nothing is stored.</p>
 ${eventsTable({ detailed: true })}
-<p>Nothing else is tracked. Quest stores no page views, no clicks, no watch time, and no content you wrote — not a
+<p>Nothing else moves a quest. Quest stores no page views, no clicks, no watch time, and no content you wrote — not a
 message's text, not a thread's title, not a wiki revision's text. A message in a private chat room or a direct
 message never reaches Quest at all: OpenVibe.Chat only emits <code>chat.room.message.created</code> for public
 rooms.</p>
+<p>The eye and number on a public quest are its views: how often its card or page was seen, counted by OpenVibe.Media's
+view counter like everything else on OpenVibe. Quest stores none of it, and a view never moves a quest.</p>
 
 <h2>What is stored</h2>
 <p>Three things, all keyed by your canonical subject (<code>usr_…</code>):</p>

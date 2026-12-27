@@ -178,9 +178,9 @@ function createApi(ctx) {
         res.status(out.status).json(await ctx.appQuests.wire(out.row));
     });
     r.delete('/app-quests/:slug', limits.budget('quest.app_quest.write'), appOnly, manage, async (req, res) => {
-        const row = await ctx.appQuests.retire(req.principal.project, req.params.slug);
-        if (!row) return problem(req, res, 404, 'quest.not_found', 'This project has no app quest with that slug.');
-        res.json(await ctx.appQuests.wire(row));
+        const out = await ctx.appQuests.retire(req.principal, req.params.slug);
+        if (out.code) return problem(req, res, out.status, out.code, out.detail);
+        res.json(await ctx.appQuests.wire(out.row));
     });
 
     // ── Your own quest log (a person) ────────────────────────

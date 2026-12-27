@@ -21,12 +21,12 @@ function createLifecycle({ server, ctx, exit, signals, timers = [], extra = [] }
     });
 }
 
-async function start() {
-    const { app, ctx } = await createApp();
+async function start({ appOptions = {}, exit, signals, subscriptionDelays } = {}) {
+    const { app, ctx } = await createApp(appOptions);
     const { config } = ctx;
     // Test accounts (Network users.is_test): the first list is awaited before the listener opens, so the first public
     // page already counts without probes; a failure keeps the last good list and the hourly timer still runs.
-    await ctx.testSubjects.refresh().catch((err) => console.warn('[Test accounts] refresh failed:', err.message));
+    if (!config.drill) await ctx.testSubjects.refresh().catch((err) => console.warn('[Test accounts] refresh failed:', err.message));
 
     // Socket activation (2026-10-31): systemd's .socket unit holds the listener across restarts, so a deploy
     // queues requests in the kernel instead of answering 502. Without the socket unit, the usual listen.
@@ -35,39 +35,46 @@ async function start() {
         console.log(`[OpenVibe.Quest] ${config.nodeEnv} on http://${config.host}:${config.port} (public ${config.baseUrl}) (db ${ctx.s.db.store})`);
     });
     server.keepAliveTimeout = 65_000;
-    // telemetry_samples rows older than 14 days go: a minute after start, then daily (openvibe-sdk/telemetry).
-    ctx.retention = startTelemetryRetention({ db: ctx.s.db, log: ctx.log || console, olderThanDays: 14 });
-    // The request collector aggregates in memory and has no timer of its own (openvibe-sdk 0.46 createHttpTelemetry):
-    // this tick writes each minute's samples; the stop clears it and flushes once more.
-    ctx.telemetryTick = setInterval(() => { ctx.telemetry.flush().catch(() => {}); }, 60_000);
-    ctx.telemetryTick.unref();
-    ctx.keys.client.start();
-    ctx.searchIndex.start();
-    const stopDaily = ctx.daily.start();
-
-    // Subscribe to the events the catalog counts at OpenVibe.Events (idempotent; off without QUEST_EVENTS_URL
-    // and QUEST_EVENTS_SECRET) and come back to OpenCoins a failed credit owes (off unless QUEST_COINS=on).
-    const secret = config.events.secrets[0] || '';
-    const subscriptions = require('./events-consumer').startSubscriptions({ config, port: config.port, secret });
     const timers = [];
-    const levelsTimer = setInterval(() => ctx.levels.retryPending().catch(() => {}), 30000);
-    levelsTimer.unref();
-    timers.push(levelsTimer);
-    ctx.levels.retryPending().catch(() => {});
-    const coinsTimer = ctx.coins.start();
-    if (coinsTimer) timers.push(coinsTimer);
-    const testSubjectsTimer = ctx.testSubjects.start({ refreshNow: false });
-    if (testSubjectsTimer) timers.push(testSubjectsTimer);
-    // Item rewards owed (a failed grant, or a completion from before items) are granted by the same kind of timer.
-    const itemsTimer = ctx.items.start();
-    if (itemsTimer) timers.push(itemsTimer);
+    const extra = [];
+    let subscriptions = null;
+    // A restored copy serves reads but must never replay the live service's background work.
+    // Keep every outbound startup, immediate retry, pruning timer and outbox relay inside this guard.
+    if (!config.drill) {
+        // telemetry_samples rows older than 14 days go: a minute after start, then daily (openvibe-sdk/telemetry).
+        ctx.retention = startTelemetryRetention({ db: ctx.s.db, log: ctx.log || console, olderThanDays: 14 });
+        // The request collector aggregates in memory; this tick writes each minute's samples.
+        ctx.telemetryTick = setInterval(() => { ctx.telemetry.flush().catch(() => {}); }, 60_000);
+        ctx.telemetryTick.unref();
+        ctx.keys.client.start();
+        ctx.searchIndex.start();
+        extra.push(ctx.daily.start());
 
-    // App quests: each project with an active production quest gets its app.<project_key>.* subscription.
+        // Subscribe to the events the catalog counts at OpenVibe.Events and retry owed rewards.
+        const secret = config.events.secrets[0] || '';
+        subscriptions = require('./events-consumer').startSubscriptions({
+            config, port: config.port, secret, fetchImpl: appOptions.fetchImpl,
+            ...(subscriptionDelays ? { delays: subscriptionDelays } : {}),
+        });
+        const levelsTimer = setInterval(() => ctx.levels.retryPending().catch(() => {}), 30000);
+        levelsTimer.unref();
+        timers.push(levelsTimer);
+        ctx.levels.retryPending().catch(() => {});
+        const coinsTimer = ctx.coins.start();
+        if (coinsTimer) timers.push(coinsTimer);
+        const testSubjectsTimer = ctx.testSubjects.start({ refreshNow: false });
+        if (testSubjectsTimer) timers.push(testSubjectsTimer);
+        const itemsTimer = ctx.items.start();
+        if (itemsTimer) timers.push(itemsTimer);
+
+        extra.push(() => { if (subscriptions) subscriptions.stop(); }, () => ctx.coins.stop(), () => ctx.testSubjects.stop(), () => ctx.items.stop());
+    }
+
+    // The badge-name cache is read-only. Without a subscriber it loads even in a drill without making requests.
     ctx.appQuests.setSubscriber(subscriptions ? subscriptions.subscribe : null);
     ctx.appQuests.load().catch((err) => console.warn('[Quest] app quests not loaded:', err.message));
-    const extra = [stopDaily, () => { if (subscriptions) subscriptions.stop(); }, () => ctx.coins.stop(), () => ctx.testSubjects.stop(), () => ctx.items.stop()];
-    createLifecycle({ server, ctx, timers, extra });
-    return { server, ctx };
+    const lifecycle = createLifecycle({ server, ctx, timers, extra, exit, signals });
+    return { server, ctx, lifecycle };
 }
 
 if (require.main === module) {

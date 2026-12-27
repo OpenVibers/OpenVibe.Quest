@@ -6,6 +6,7 @@
  *   - a step may count only the project's own events (app.<project_key>.<name>), and the body is quest.app-quest-request@1;
  *   - a production quest subscribes Quest to app.<project_key>.* and counts the app's events whose actor is a person;
  *     the reward is a badge, never OpenCoins; a sandbox quest is listed to its app alone and counts nothing;
+ *   - a sandbox token cannot replace or retire a production quest under its slug (409 quest.production_slug);
  *   - at most 20 per project; a retired quest stops counting and keeps its badges; the public page and the badge name.
  */
 const assert = require('assert');
@@ -83,6 +84,33 @@ const ULID = () => ids.newId('user').slice(4);
             assert.strictEqual((await t.get(`/apps/quests/${r.json().id}`)).status, 404);
             await deliver(appEvent(`app.${key}.level_completed`, { type: 'user', id: sam.subject }));
             assert.strictEqual((await t.ctx.s.db.many('SELECT * FROM quest_completions WHERE quest_id = $1', [r.json().id])).length, 0);
+        });
+
+        await check('a sandbox token never replaces or retires a live production quest; production may take a sandbox slug over', async () => {
+            const id = `app.${key}.collector`;
+            const live = await t.ctx.s.db.maybe('SELECT * FROM app_quests WHERE id = $1', [id]);
+            assert.deepStrictEqual([live.env, live.status], ['production', 'active']);
+            const over = await put('collector', { ...QUEST, title: 'Sandbox try' }, token({ env: 'sandbox' }));
+            assert.strictEqual(over.status, 409, over.text);
+            assert.strictEqual(over.json().code, 'quest.production_slug');
+            const del = await t.get('/api/v1/app-quests/collector', { method: 'DELETE', headers: { authorization: `Bearer ${token({ env: 'sandbox' })}` } });
+            assert.strictEqual(del.status, 409, del.text);
+            assert.strictEqual(del.json().code, 'quest.production_slug');
+            const after = await t.ctx.s.db.maybe('SELECT * FROM app_quests WHERE id = $1', [id]);
+            assert.deepStrictEqual([after.env, after.status, after.title, after.updated_at], [live.env, live.status, live.title, live.updated_at], 'the live row is untouched');
+            assert.strictEqual((await t.get(`/apps/quests/${id}`)).status, 200, 'its public page stays');
+            const lee = t.network.addUser('lee');
+            await deliver(appEvent(`app.${key}.gem.found`, { type: 'user', id: lee.subject }));
+            assert.strictEqual(Number(await t.ctx.s.db.value('SELECT count(*) FROM quest_progress WHERE quest_id = $1 AND subject = $2', [id, lee.subject])), 1, 'it still counts');
+            // One way only: sandbox first, then production takes the slug (and a sandbox token retires its own).
+            assert.strictEqual((await put('promote-me', QUEST, token({ env: 'sandbox' }))).status, 201);
+            const promoted = await put('promote-me', QUEST);
+            assert.strictEqual(promoted.status, 200, promoted.text);
+            assert.strictEqual(promoted.json().env, 'production');
+            assert.strictEqual((await t.get('/api/v1/app-quests/promote-me', { method: 'DELETE', headers: { authorization: `Bearer ${token()}` } })).json().status, 'retired');
+            assert.strictEqual((await put('sandbox-own', QUEST, token({ env: 'sandbox' }))).status, 201);
+            assert.strictEqual((await t.get('/api/v1/app-quests/sandbox-own', { method: 'DELETE', headers: { authorization: `Bearer ${token({ env: 'sandbox' })}` } })).json().status, 'retired');
+            assert.strictEqual((await t.get('/api/v1/app-quests/nothing-here', { method: 'DELETE', headers: { authorization: `Bearer ${token({ env: 'sandbox' })}` } })).status, 404);
         });
 
         await check('retired: no longer counted or listed, its badges stay; at most 20 a project', async () => {

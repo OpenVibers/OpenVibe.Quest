@@ -48,7 +48,9 @@ function setRelease(id) { if (id) RELEASE = String(id); }
 
 /**
  * o: title, description, body (html), viewer, config, path, index (default false), scripts [rel],
- *    crumbs [{ label, href }], jsonLd [nodes] (serialised by openvibe-shared/seo), styles [openvibe-shared stylesheet names]
+ *    crumbs [{ label, href }], jsonLd [nodes] (serialised by openvibe-shared/seo), styles [openvibe-shared stylesheet names],
+ *    viewOpen "service:kind:id" when the page shows one public item: openvibe-shared ov-views (4.532.0) counts it opened,
+ *    once, also after a Boost move (it copies <main>'s attributes), and stops when the page is left. No script here.
  */
 function renderPage(o) {
     const viewer = o.viewer || { kind: 'anonymous' };
@@ -106,7 +108,7 @@ ${render(scripts)}
         body: `<a class="skip" href="#main">Skip to content</a>
 <div id="navbar-mount"></div>
 <noscript><div class="account-bar" role="navigation" aria-label="Account">${render(account)}</div></noscript>
-<main id="main" class="page">
+<main id="main" class="page"${o.viewOpen ? ` data-ov-view-open="${esc(o.viewOpen)}"` : ''}>
 ${render(crumbs)}
 ${render(o.body)}
 ${o.path === '/' ? frame.shipped({ service: 'quest', title: `Recently shipped on ${SITE_NAME}` }) : ''}

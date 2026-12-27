@@ -112,10 +112,13 @@ async function createApp(opts = {}) {
     // Request telemetry (openvibe-sdk/service, plan T1): one aggregated sample per route template, method and status
     // class each flush, stored in this service's telemetry_samples table; /shared, health, readiness and /metrics make
     // none. server/index.js flushes it on stop and keeps the table to 14 days.
-    ctx.telemetry = createHttpTelemetry({ service: 'quest', sink: opts.telemetrySink || createPgTelemetrySink({ db: s.db, log }), skipPrefixes: ['/shared'], intervalMs: 60_000 });
-    app.use(ctx.telemetry.middleware());
+    // A restored copy should not write telemetry, including the final flush on stop.
+    if (!config.drill) {
+        ctx.telemetry = createHttpTelemetry({ service: 'quest', sink: opts.telemetrySink || createPgTelemetrySink({ db: s.db, log }), skipPrefixes: ['/shared'], intervalMs: 60_000 });
+        app.use(ctx.telemetry.middleware());
+    }
     app.locals.ctx = ctx;
-    const valkey = opts.valkey !== undefined ? opts.valkey : (config.valkey.url ? require('openvibe-sdk/valkey').createValkey({ url: config.valkey.url, prefix: config.valkey.prefix, log }) : null);
+    const valkey = config.drill ? null : opts.valkey !== undefined ? opts.valkey : (config.valkey.url ? require('openvibe-sdk/valkey').createValkey({ url: config.valkey.url, prefix: config.valkey.prefix, log }) : null);
     ctx.valkey = valkey;
     ctx.limits = createCallerLimits({ config, now: opts.limitsNow || (() => Date.now()), registry: metrics.registry, log, enabled: opts.callerLimits !== false, valkey });
 

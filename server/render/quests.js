@@ -80,6 +80,31 @@ function medal(quest, { earned = false } = {}) {
     return html`<span class="medal${earned ? ' earned' : ''}" style="--h:${hueOf(quest.id)}" aria-hidden="true">${icons.glyph(icons.badge(quest.reward.badge.id, quest), 28)}</span>`;
 }
 
+// ── Views (openvibe-shared ov-views, the owner 12-25: "add the views feature to everything else"): Media's one view
+// store counts them; Quest keeps no counter. A quest is the badge it pays, `quest:badge:<badge id>`, the same ref on
+// its cards, its page and wherever another site shows the badge (an app quest's badge id is its own id); a series is
+// `quest:series:<id>`. An app quest that is not live (a sandbox or a retired one) has no ref: not counted, nothing said.
+function viewRef(item) {
+    if (!item) return null;
+    if (item.quests) return `quest:series:${item.id}`;
+    if (item.app && (item.env !== 'production' || item.status !== 'active')) return null;
+    return item.reward && item.reward.badge && item.reward.badge.id ? `quest:badge:${item.reward.badge.id}` : null;
+}
+
+/** The view place for a list card's title line or a page's line: it fills itself with the eye and the number. */
+const viewCount = (ref, { own = false } = {}) => (ref ? html`<span class="q-views"${own ? html` data-ov-view-count="${ref}"` : raw(' data-ov-view-count')}></span>` : '');
+
+/** A kit card carrying the ref (its impression) and, at the end of its meta line, the place for the number. */
+function viewed(cardHtml, ref) {
+    if (!ref) return cardHtml;
+    const place = String(viewCount(ref));
+    let out = String(cardHtml).replace('<article class="ovk-card', `<article data-ov-view="${kit.esc(ref)}" class="ovk-card`);
+    out = out.includes('<p class="ovk-card-meta">')
+        ? out.replace(/(<p class="ovk-card-meta">[\s\S]*?)(<\/p>)/, (m, a, b) => `${a}${place}${b}`)
+        : out.replace(/(<h([2-6]) class="ovk-card-title">[\s\S]*?<\/h\2>)/, (m, a) => `${a}<p class="ovk-card-meta">${place}</p>`);
+    return out;
+}
+
 // ── The home's cards: a quest, a series or an app's quest as the shared kit's card (openvibe-shared kit.card), its
 // picture the badge it pays (render/badge-art.js). The card is one link; nothing in it needs kit-web.js (no ⋯ menu).
 const shortSite = (domain) => String((catalog.SITES[domain] || {}).name || domain).replace(/^OpenVibe\./, '');
@@ -87,33 +112,33 @@ const shortSite = (domain) => String((catalog.SITES[domain] || {}).name || domai
 /** A catalog quest: the site it happens on, its item or OpenCoins in the corner, how many hold its badge. */
 function kitCard(quest, { coinsEnabled = false, earned = 0 } = {}) {
     const it = quest.reward.item;
-    return kit.card({
+    return viewed(kit.card({
         href: `/quests/${quest.id}`, title: quest.title, ratio: '16/9', share: false,
         image: `/quests/${encodeURIComponent(quest.id)}/badge.svg`, alt: `The ${quest.reward.badge.name} badge`,
         badge: shortSite(quest.site),
         corner: it ? `+ ${it.name}` : coinsEnabled && quest.reward.coins > 0 ? `${quest.reward.coins} OpenCoins` : '',
         peek: quest.why,
         count: earned > 0 ? [earned, 'earned'] : null,
-    });
+    }), viewRef(quest));
 }
 
 /** A series: one card for all its quests, opening the series' page. */
 function seriesKitCard(series, { earned = 0 } = {}) {
-    return kit.card({
+    return viewed(kit.card({
         href: `/series/${series.id}`, title: series.title, ratio: '16/9', share: false,
         image: `/series/${encodeURIComponent(series.id)}/badge.svg`, alt: `${series.quests.length} badges, one for each quest`,
         badge: shortSite(series.site), peek: series.why,
         count: earned > 0 ? [earned, earned === 1 ? 'badge earned' : 'badges earned'] : null,
-    });
+    }), viewRef(series));
 }
 
 /** A quest a developer app made (server/quests/app-quests.js): badges only, never OpenCoins. */
 function appKitCard(q) {
-    return kit.card({
+    return viewed(kit.card({
         href: `/apps/quests/${q.id}`, title: q.title, ratio: '16/9', share: false,
         image: `/apps/quests/${encodeURIComponent(q.id)}/badge.svg`, alt: `The ${q.reward.badge.name} badge`,
         badge: 'App', peek: q.why || '',
-    });
+    }), viewRef(q));
 }
 
 /** The SVG for a badge card (render/badge-art.js): a quest's, a series' (its count on the medal) or an app quest's. */
@@ -160,10 +185,11 @@ function card(quest, { coinsEnabled = false, earned = false, counts = null, seen
     const date = completedAt ? String(completedAt).slice(0, 10) : '';
     // A completion means every step reached its target; show that even if the progress rows were not the reason.
     const stepSeen = done && seen ? new Map(quest.steps.map((s, i) => [i, s.count])) : seen;
-    return html`<li class="quest${done ? ' is-completed' : ''}" style="--h:${hueOf(quest.id)}">
+    const ref = viewRef(quest);
+    return html`<li class="quest${done ? ' is-completed' : ''}" style="--h:${hueOf(quest.id)}"${ref ? html` data-ov-view="${ref}"` : ''}>
     ${medal(quest, { earned: done })}
     <div class="quest-main">
-    <a class="quest-title" href="/quests/${quest.id}">${quest.title}</a> <span class="q-site-chip">${icons.glyph(icons.site(quest.site), 16)}${shortSite(quest.site)}</span> ${stateChip(done)}
+    <a class="quest-title" href="/quests/${quest.id}">${quest.title}</a> <span class="q-site-chip">${icons.glyph(icons.site(quest.site), 16)}${shortSite(quest.site)}</span> ${stateChip(done)}${viewCount(ref)}
     <p class="quest-why">${quest.why}</p>
     <ul class="quest-steps">${quest.steps.map((s, i) => stepLine(s, i, stepSeen))}</ul>
     <div class="quest-foot"><p class="quest-reward">${reward(quest, { coinsEnabled })}</p>${counts ? earnedBy(counts.get(quest.id) || 0) : ''}</div>
@@ -177,10 +203,11 @@ function seriesCard(series, { coinsEnabled = false, counts = null } = {}) {
     const coins = series.quests.reduce((n, q) => n + q.reward.coins, 0);
     const n = series.quests.length;
     const done = counts ? series.quests.reduce((sum, q) => sum + (counts.get(q.id) || 0), 0) : 0;
-    return html`<li class="quest quest-series">
+    const ref = viewRef(series);
+    return html`<li class="quest quest-series"${ref ? html` data-ov-view="${ref}"` : ''}>
     <span class="medal" style="--h:${hueOf(series.id)}" aria-hidden="true">${n}</span>
     <div class="quest-main">
-    <a class="quest-title" href="/series/${series.id}">${series.title}</a>
+    <a class="quest-title" href="/series/${series.id}">${series.title}</a>${viewCount(ref)}
     <p class="quest-why">${series.why}</p>
     <p class="quest-reward"><span class="reward"><span class="reward-badge"><strong>${n}</strong> quests, a badge each</span>${coins > 0 ? html`<span class="reward-coins${coinsEnabled ? '' : ' soon'}"><strong>${coins}</strong> OpenCoins in all${coinsEnabled ? '' : html`, <small>start soon</small>`}</span>` : ''}</span></p>
     ${done > 0 ? html`<p class="quest-foot"><span class="quest-count">${icons.glyph('star', 13)}${done} ${done === 1 ? 'badge' : 'badges'} earned in this series</span></p>` : ''}
@@ -192,10 +219,11 @@ function seriesCard(series, { coinsEnabled = false, counts = null } = {}) {
 function appCard(q, { seen = null, completedAt = null } = {}) {
     const done = Boolean(completedAt);
     const stepSeen = done && seen ? new Map(q.steps.map((s, i) => [i, s.count])) : seen;
-    return html`<li class="quest${done ? ' is-completed' : ''}">
+    const ref = viewRef(q);
+    return html`<li class="quest${done ? ' is-completed' : ''}"${ref ? html` data-ov-view="${ref}"` : ''}>
     ${medal(q, { earned: done })}
     <div class="quest-main">
-    <a class="quest-title" href="/apps/quests/${q.id}">${q.title}</a> ${stateChip(done)}
+    <a class="quest-title" href="/apps/quests/${q.id}">${q.title}</a> ${stateChip(done)}${viewCount(ref)}
     ${q.why ? html`<p class="quest-why">${q.why}</p>` : ''}
     <ul class="quest-steps">${q.steps.map((s, i) => stepLine(s, i, stepSeen))}</ul>
     <p class="quest-reward"><span class="reward"><span class="reward-badge" title="A badge on your profile">${icons.glyph(icons.badge(q.reward.badge.id, q), 14)}<span class="sr-only">Badge: </span><strong>${q.reward.badge.name}</strong><span class="sr-only"> on your profile</span></span></span></p>
@@ -259,4 +287,4 @@ ${dailyCap} OpenCoins per person per day and ${globalDailyCap} for everyone toge
 never money — and never Vibes.</p>`;
 }
 
-module.exports = { medal, hueOf, reward, card, seriesCard, appCard, list, progress, terms, stateChip, coinsNote, kitCard, seriesKitCard, appKitCard, badgeSvg, seriesSvg, shortSite, unitOf };
+module.exports = { medal, hueOf, reward, card, seriesCard, appCard, list, progress, terms, stateChip, coinsNote, kitCard, seriesKitCard, appKitCard, badgeSvg, seriesSvg, shortSite, unitOf, viewRef, viewCount };

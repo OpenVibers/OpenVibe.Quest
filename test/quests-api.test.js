@@ -138,7 +138,8 @@ const { render } = require('../server/render/html');
             // The home is a taste and a door: the quests as rails of the shared kit's cards (each with its badge's
             // picture), See all → the index, the sites as quick filters, and the parts read once as folds.
             assert.ok(home.text.includes('class="ovk-rail') && home.text.includes('class="ovk-card'), 'the quests as a rail of cards');
-            assert.ok(home.text.includes(`href="/quests">See all ${catalog.all().length}`), 'See all opens the index');
+            // openvibe-shared 4.553.0 (#1253) wraps a rail's See all label in a <span> so its chevron stays centred.
+            assert.ok(home.text.includes(`<a class="ovk-rail-more" href="/quests"><span>See all ${catalog.all().length}</span>`), 'See all opens the index');
             assert.ok(home.text.includes('src="/quests/go-live/badge.svg"'), 'a card shows the badge it pays');
             assert.ok(home.text.includes('href="/quests?site=chat"') && home.text.includes('href="/quests?site=live"'), 'the sites as quick filters');
             assert.ok(/\/shared\/kit\.css/.test(home.text) && /\/shared\/room\.css/.test(home.text) && !/\/shared\/kit-web\.js/.test(home.text), 'the kit\'s look (kit.css, room.css), no kit-web.js');

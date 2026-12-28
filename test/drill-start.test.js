@@ -26,6 +26,9 @@ async function run(drill) {
     const calls = [];
     const intervals = new Map();
     const timeouts = new Map();
+    // Every background timeout ever made, also those that already fired: the outbox relay's timer is gone while its
+    // pass runs (on PostgreSQL in CI that pass can outlast the wait below), and a fired drill timer still counts.
+    const installed = [];
     const realFetch = globalThis.fetch;
     const realInterval = globalThis.setInterval;
     const realClear = globalThis.clearInterval;
@@ -64,7 +67,7 @@ async function run(drill) {
         // Process background timeouts, not HTTP/deadline or PGlite engine alarm timers.
         const background = /(?:server\/(?:index|events-consumer|search-index|quests\/daily)|openvibe-sdk\/src\/(?:telemetry|outbox|service-outbox|auth\/jwks))\.js:/.test(stack.split('\n').slice(2, 5).join('\n'));
         const timer = realTimeout(() => { timeouts.delete(timer); fn(...args); }, delay);
-        if (background) timeouts.set(timer, { delay, stack });
+        if (background) { timeouts.set(timer, { delay, stack }); installed.push({ delay, stack }); }
         return timer;
     };
     globalThis.clearTimeout = (timer) => { timeouts.delete(timer); return realClearTimeout(timer); };
@@ -95,7 +98,7 @@ async function run(drill) {
             assert.equal(ready.body.checks.oauth_client.status, 'skipped');
             assert.deepEqual(calls, [], 'a restore must send no request, even when all outgoing services are configured');
             assert.deepEqual([...intervals.values()], [], 'no background interval may be installed');
-            assert.deepEqual([...timeouts.values()], [], 'no background timeout may be installed');
+            assert.deepEqual(installed, [], 'no background timeout may be installed');
             assert.equal(built.ctx.telemetryTick, undefined);
             assert.equal(built.ctx.retention, undefined);
             assert.equal(built.ctx.telemetry, undefined);
@@ -103,7 +106,7 @@ async function run(drill) {
             assert.equal(listed, 2, 'fake Events listing was tried and retried');
             assert.ok(calls.some((c) => c.host === 'events.fixture.invalid' && c.path === '/api/v1/subscriptions' && c.method === 'POST'), 'normal start subscribes');
             assert.ok(intervals.size > 0, 'normal start has background intervals');
-            assert.ok([...timeouts.values()].some((t) => t.stack.includes('service-outbox.js') || t.stack.includes('outbox.js')), 'normal start has an outbox relay/prune timeout');
+            assert.ok(installed.some((t) => t.stack.includes('service-outbox.js') || t.stack.includes('outbox.js')), 'normal start has an outbox relay/prune timeout');
             assert.ok(built.ctx.telemetryTick, 'normal start flushes telemetry');
             assert.ok(built.ctx.retention, 'normal start prunes telemetry');
         }

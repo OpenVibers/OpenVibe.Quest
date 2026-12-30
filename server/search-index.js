@@ -17,6 +17,9 @@ const catalog = require('./quests/catalog');
 
 const EVENT_TYPES = ['quest.completed', 'quest.index_document.upserted', 'quest.index_document.deleted'];
 const START_DELAY_MS = 60_000;
+// The relay's check for unsent rows. Every row Quest queues is followed by a kick (a sweep here, an achievement card in
+// server/events-consumer.js), so the check only picks up retries: once a minute, not the SDK's every second.
+const OUTBOX_POLL_MS = 60_000;
 const INTERVAL_MS = 6 * 3_600_000;
 
 /** One quest → what its page says, as search-feed's document description. */
@@ -38,6 +41,7 @@ function createSearchIndex({ config, s, log = console, outbox = null, quests = c
     const out = outbox || createServiceOutbox({
         db: s.db, source: 'quest', eventsUrl: config.events.url || null, networkInternalUrl: config.networkInternalUrl,
         clientId: config.oauth.clientId, clientSecret: config.oauth.clientSecret, log, eventTypes: EVENT_TYPES,
+        intervalMs: OUTBOX_POLL_MS,
     });
     const ordered = [...quests].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const ids = new Set(ordered.map((q) => q.id));
@@ -82,4 +86,4 @@ function createSearchIndex({ config, s, log = console, outbox = null, quests = c
     return { feed, outbox: out, describe, sweep, start, stop, status: () => out.status() };
 }
 
-module.exports = { createSearchIndex, describe, EVENT_TYPES };
+module.exports = { createSearchIndex, describe, EVENT_TYPES, OUTBOX_POLL_MS };

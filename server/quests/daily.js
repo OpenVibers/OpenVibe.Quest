@@ -97,7 +97,7 @@ function guidedStep(step) {
     return value;
 }
 
-function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, aiGenerate, log = console }) {
+function createDaily({ s, config, coins, levels = null, glyphs, fetchImpl = globalThis.fetch, aiGenerate, log = console }) {
     const db = s.db;
     const token = config.oauth.clientSecret ? serviceAuth.createTokenClient({
         tokenUrl: `${config.networkInternalUrl}/oauth/token`, clientId: config.oauth.clientId,
@@ -322,6 +322,7 @@ function createDaily({ s, config, coins, glyphs, fetchImpl = globalThis.fetch, a
             const row = await store.complete(db, { id: s.newId('qcp'), subject, questId: `daily-${day}`, at,
                 coins: 5, coinsState: coins.enabled ? 'pending' : 'skipped' });
             if (row && coins.enabled) await coins.settle(row);
+            if (row && levels) void levels.award(row);
         }
         const completion = await db.maybe('SELECT completed_at FROM daily_completions WHERE subject=$1 AND day=$2', [subject, day]);
         // A completed day owes nothing more. A step skipped when the day completed stays skipped when its event comes

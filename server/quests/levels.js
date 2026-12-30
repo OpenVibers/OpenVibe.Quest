@@ -3,7 +3,12 @@ const { serviceAuth } = require('openvibe-contracts');
 const { createClient } = require('openvibe-sdk/core');
 const { createLevelsClient } = require('openvibe-sdk/levels');
 const catalog = require('./catalog');
+const { startRetryTimer } = require('./retry-timer');
 const EXTRA_XP = 25;
+// Experience is awarded right after the completion (award); the timer comes back to what failed: every 30 s after a
+// failure, then twice as long after each pass that settles nothing (awarded or skipped), up to 15 minutes.
+const RETRY_MS = 30_000;
+const RETRY_MAX_MS = 15 * 60_000;
 function createLevels({ config, s, fetchImpl = globalThis.fetch }) {
     const tokens = serviceAuth.createTokenClient({ tokenUrl: `${config.networkInternalUrl}/oauth/token`, clientId: config.oauth.clientId,
         clientSecret: config.oauth.clientSecret, audience: 'openvibe.network', scope: 'network.levels.award', fetchImpl });
@@ -24,17 +29,30 @@ function createLevels({ config, s, fetchImpl = globalThis.fetch }) {
         await s.db.exec("UPDATE quest_completions SET experience_state = 'awarded' WHERE id = $1", [row.id]);
         return true;
     }
+    /** → { awarded, settled }: settled counts every row that left pending, awarded or skipped (the timer's measure). */
     async function retryPending() {
-        if (running) return { awarded: 0 };
+        if (running) return { awarded: 0, settled: 0 };
         running = true;
         let awarded = 0;
+        let settled = 0;
         try {
             const rows = await s.db.many("SELECT id, subject, quest_id FROM quest_completions WHERE experience_state = 'pending' ORDER BY completed_at LIMIT 50");
-            for (const row of rows) { try { if (await settle(row)) awarded++; } catch { /* durable pending row retries next tick; never log a credential */ } }
+            for (const row of rows) { try { if (await settle(row)) awarded++; settled++; } catch { /* durable pending row retries next tick; never log a credential */ } }
         } finally { running = false; }
-        return { awarded };
+        return { awarded, settled };
     }
+    let timer = null;
+    /** A completion just committed: award its experience now; a failure stays pending for the timer, soon. */
+    async function award(row) {
+        if (!row) return false;
+        try { return await settle(row); } catch { if (timer) timer.reset(); return false; }
+    }
+    function start({ baseMs = RETRY_MS, maxMs = RETRY_MAX_MS } = {}) {
+        if (!timer) timer = startRetryTimer({ run: async () => (await retryPending()).settled, baseMs, maxMs });
+        return timer;
+    }
+    function stop() { if (timer) timer.stop(); timer = null; }
     function readClient(token) { return createLevelsClient(createClient({ baseUrls: { network: config.networkInternalUrl }, token: token || undefined, fetch: fetchImpl, retries: 0, timeoutMs: 5000 })); }
-    return { settle, retryPending, readClient };
+    return { settle, award, retryPending, start, stop, readClient };
 }
-module.exports = { createLevels, EXTRA_XP };
+module.exports = { createLevels, EXTRA_XP, RETRY_MS, RETRY_MAX_MS };

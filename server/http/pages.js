@@ -237,6 +237,8 @@ ${raw(`<${tag} id="daily-title" class="q-daily-title">`)}${daily.title}${raw(`</
             // The kit's controls (numbers, filters, folds) and its cards and rails; no kit-web.js: the cards carry no
             // menu, and from 760 px the rails wrap into a grid instead of scrolling (public/css/app.css).
             styles: KIT_STYLES,
+            // The network's 60 site cards, many screens down, are drawn as the reader comes near (layout.js FOLD_FIRST).
+            fold: true,
             body: raw(foldedHome(html`${dailyCard}${signedIn(req) ? raw(`<script>try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(z&&sessionStorage.getItem('quest-zone')!==z){fetch('/api/v1/me/daily/time-zone',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({time_zone:z})}).then(r=>{if(r.ok){sessionStorage.setItem('quest-zone',z);location.reload()}}).catch(()=>{})}}catch{}</script>`) : ''}${raw(hero)}
 ${statsStrip(p)}
 ${yourStuff(req)}
@@ -265,7 +267,7 @@ ${fold({ id: 'sites-followed', title: 'The sites Quest follows', meta: `${follow
 </section>
 <section class="sc-sec q-folds" id="questions" aria-labelledby="questions-h"><h2 id="questions-h">Questions</h2>
 ${FAQ.map((f) => fold({ title: f.q, body: html`<p>${f.a}</p>` }))}</section>
-${raw(showcase.network({ service: 'quest' }))}
+${raw(showcase.network({ service: 'quest' }).replace(/^<section /, '<section data-ov-fold="network" '))}
 ${raw(showcase.cta({
                 title: signedIn(req) ? 'Your quest log is waiting' : 'Start your quest log',
                 text: signedIn(req) ? 'Your progress, your badges, and what each quest still needs.' : 'Sign in with OpenVibe and the sites you already use start counting.',

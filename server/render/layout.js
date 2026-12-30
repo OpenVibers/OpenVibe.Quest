@@ -41,6 +41,13 @@ function assetVersion(rel) {
 }
 const asset = (rel) => `/${rel}?v=${assetVersion(rel)}`;
 
+// What is far below the first screen is drawn when the reader gets near it (openvibe-shared ov-fold-first.js, its
+// docs/fold.md). 12-29, openvibe.quest at 390 px with the processor 4x slower: the main thread was blocked 1.37 s in the
+// first 8 s, and 0.6 s of it was the network's 60 site cards (showcase.network), many screens down. A page that asks
+// (o.fold) marks its <main> as the fold's root for its own path and its blocks with data-ov-fold; the HTML stays whole for
+// crawlers and readers without scripts. A Shared without the part folds nothing.
+const FOLD_FIRST = (() => { try { require.resolve('openvibe-shared/ov-fold-first'); return ovServe.url('ov-fold-first.js'); } catch { return ''; } })();
+
 // The deployed release (app.js sets it from openvibe-shared/release): openvibe-shared/boost swaps a page in place only
 // between pages of the same release, and does a normal load across a deploy.
 let RELEASE = 'dev';
@@ -51,6 +58,7 @@ function setRelease(id) { if (id) RELEASE = String(id); }
  *    crumbs [{ label, href }], jsonLd [nodes] (serialised by openvibe-shared/seo), styles [openvibe-shared stylesheet names],
  *    viewOpen "service:kind:id" when the page shows one public item: openvibe-shared ov-views (4.532.0) counts it opened,
  *    once, also after a Boost move (it copies <main>'s attributes), and stops when the page is left. No script here.
+ *    fold: true when the page's blocks marked data-ov-fold are drawn as the reader comes near (FOLD_FIRST above).
  */
 function renderPage(o) {
     const viewer = o.viewer || { kind: 'anonymous' };
@@ -80,7 +88,8 @@ function renderPage(o) {
         : '';
     const scripts = (o.scripts || []).map((rel) => html`<script src="${asset(rel)}" defer></script>`);
     for (const name of o.sharedScripts || []) scripts.push(html`<script src="${ovServe.url(name)}" defer></script>`);
-    return shell.page({
+    const fold = Boolean(o.fold && FOLD_FIRST);
+    const doc = shell.page({
         name: SITE_NAME,
         lang: 'en',
         title: o.title || `${SITE_NAME}: Quests & Challenges With Badges to Earn`,
@@ -109,7 +118,7 @@ ${render(scripts)}
         body: `<a class="skip" href="#main">Skip to content</a>
 <div id="navbar-mount"></div>
 <noscript><div class="account-bar" role="navigation" aria-label="Account">${render(account)}</div></noscript>
-<main id="main" class="page"${o.viewOpen ? ` data-ov-view-open="${esc(o.viewOpen)}"` : ''}>
+<main id="main" class="page"${o.viewOpen ? ` data-ov-view-open="${esc(o.viewOpen)}"` : ''}${fold ? ` data-ov-fold-root="${esc(pathNow.split('?')[0])}"` : ''}>
 ${render(crumbs)}
 ${render(o.body)}
 ${o.path === '/' ? frame.shipped({ service: 'quest', title: `Recently shipped on ${SITE_NAME}` }) : ''}
@@ -119,8 +128,12 @@ window.__OV_PAGE = ${JSON.stringify({ navbar: nav, footer }).replace(/</g, '\\u0
 document.addEventListener('DOMContentLoaded', function () {
   try { if (window.OpenVibeFooter) OpenVibeFooter.init(window.__OV_PAGE.footer); } catch (e) { /* the Frame is optional */ }
 });
+// A Boost move brings a new <main>: nothing watches its blocks, so a page that came in folded opens them all.
+document.addEventListener('ov:boost:load', function () { if (window.OVFold) OVFold.openAll(); });
 </script>`,
     });
+    // The fold's head line goes last in <head>, after every stylesheet the shell adds (theme-season, the display styles).
+    return fold ? doc.replace('</head>\n<body', `<script src="${esc(FOLD_FIRST)}"></script>\n</head>\n<body`) : doc;
 }
 
 function render(v) { return require('./html').render(v); }
@@ -139,4 +152,4 @@ function send(res, status, o) {
     res.status(status).type('html').send(renderPage(o));
 }
 
-module.exports = { renderPage, send, asset, assetVersion, setRelease, SITE_NAME, NETWORK_URL, NAV, raw, html };
+module.exports = { FOLD_FIRST, renderPage, send, asset, assetVersion, setRelease, SITE_NAME, NETWORK_URL, NAV, raw, html };

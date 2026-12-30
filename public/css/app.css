@@ -322,3 +322,9 @@ td[data-label="Event"] code { overflow-wrap: normal; }
 .q-views:empty { display: none; }
 .quest-main > .q-views { margin-left: 8px; font-size: .8rem; font-weight: 600; color: var(--text-muted, #7386a3); vertical-align: middle; white-space: nowrap; }
 p.muted > .q-views { margin-left: .5em; vertical-align: -.1em; white-space: nowrap; }
+
+/* The place the network's folded block takes on a first visit (server/render/layout.js FOLD_FIRST): about its height
+   open, measured 12-29 at 320 to 1440 px; later visits keep the height it really took at that width. */
+[data-ov-fold="network"] { --ov-fold-guess: 2530px; }
+@media (max-width: 1023px) { [data-ov-fold="network"] { --ov-fold-guess: 3000px; } }
+@media (max-width: 640px) { [data-ov-fold="network"] { --ov-fold-guess: 1780px; } }

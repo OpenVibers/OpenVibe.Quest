@@ -30,11 +30,14 @@
 const { serviceAuth } = require('openvibe-contracts');
 const store = require('./store');
 const catalog = require('./catalog');
+const { startRetryTimer } = require('./retry-timer');
 
 const APP_ID = 'quest';                 // svc:quest may only credit its own app id (Network's ownApp rule)
 const AUDIENCE = 'openvibe.network';
 const SCOPES = 'identity.subject.resolve network.coins.credit';
 const TIMEOUT_MS = 5000;
+// The retry timer waits QUEST_COINS_RETRY_MS after a failure, twice as long after each pass that settles nothing.
+const RETRY_MAX_MS = 60 * 60_000;
 
 /** How a completion is told apart in the ledger row (never anything about the person). */
 const coinsRef = (questId) => String(questId).startsWith('daily-')
@@ -112,9 +115,9 @@ function createCoins({ config, s, fetchImpl = globalThis.fetch, log = console, n
 
     /**
      * Decide what happens to a completion's coins now: skip (coins off, or a cap is reached), credit, or record
-     * the failure for the retry timer. Never throws.
+     * the failure for the retry timer (which then comes back after QUEST_COINS_RETRY_MS). Never throws.
      */
-    async function settle(completion) {
+    async function settle(completion, { retry = false } = {}) {
         if (!completion || completion.coins <= 0) return null;
         if (!enabled) { stats.skipped++; return record(completion, { state: 'skipped', error: null }); }
         try {
@@ -137,6 +140,7 @@ function createCoins({ config, s, fetchImpl = globalThis.fetch, log = console, n
             stats.failed++;
             const message = String((err && err.message) || err).slice(0, 200);
             log.warn(`[OpenCoins] ${completion.id} (${completion.quest_id}) not credited: ${message}`);
+            if (!retry && timer) timer.reset();
             return record(completion, { state: 'failed', error: message, attempts: 1 });
         }
     }
@@ -150,7 +154,7 @@ function createCoins({ config, s, fetchImpl = globalThis.fetch, log = console, n
         const rows = await store.owedCoins(s.db, limit);
         const out = { tried: rows.length, credited: 0, skipped: 0, failed: 0 };
         for (const row of rows) {
-            const after = await settle(row);
+            const after = await settle(row, { retry: true });
             if (after && after.coins_state === 'credited') out.credited++;
             else if (after && after.coins_state === 'skipped') out.skipped++;
             else if (after) out.failed++;
@@ -161,11 +165,13 @@ function createCoins({ config, s, fetchImpl = globalThis.fetch, log = console, n
 
     function start({ intervalMs = config.coins.retryMs } = {}) {
         if (!enabled || timer) return null;
-        timer = setInterval(() => { retryPending().catch((err) => log.warn('[OpenCoins] retry failed:', err.message)); }, intervalMs);
-        if (timer.unref) timer.unref();
+        timer = startRetryTimer({
+            baseMs: intervalMs, maxMs: Math.max(intervalMs, RETRY_MAX_MS),
+            run: async () => { try { const out = await retryPending(); return out.credited + out.skipped; } catch (err) { log.warn('[OpenCoins] retry failed:', err.message); return 0; } },
+        });
         return timer;
     }
-    function stop() { if (timer) clearInterval(timer); timer = null; }
+    function stop() { if (timer) timer.stop(); timer = null; }
 
     return {
         enabled, settle, retryPending, start, stop, networkUserId, credit,

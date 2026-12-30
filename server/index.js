@@ -56,18 +56,16 @@ async function start({ appOptions = {}, exit, signals, subscriptionDelays } = {}
             config, port: config.port, secret, fetchImpl: appOptions.fetchImpl,
             ...(subscriptionDelays ? { delays: subscriptionDelays } : {}),
         });
-        const levelsTimer = setInterval(() => ctx.levels.retryPending().catch(() => {}), 30000);
-        levelsTimer.unref();
-        timers.push(levelsTimer);
+        // Owed experience, OpenCoins and items are settled right after each completion; these timers come back to
+        // what failed, and wait longer while a pass settles nothing (server/quests/retry-timer.js).
+        ctx.levels.start();
         ctx.levels.retryPending().catch(() => {});
-        const coinsTimer = ctx.coins.start();
-        if (coinsTimer) timers.push(coinsTimer);
+        ctx.coins.start();
         const testSubjectsTimer = ctx.testSubjects.start({ refreshNow: false });
         if (testSubjectsTimer) timers.push(testSubjectsTimer);
-        const itemsTimer = ctx.items.start();
-        if (itemsTimer) timers.push(itemsTimer);
+        ctx.items.start();
 
-        extra.push(() => { if (subscriptions) subscriptions.stop(); }, () => ctx.coins.stop(), () => ctx.testSubjects.stop(), () => ctx.items.stop());
+        extra.push(() => { if (subscriptions) subscriptions.stop(); }, () => ctx.levels.stop(), () => ctx.coins.stop(), () => ctx.testSubjects.stop(), () => ctx.items.stop());
     }
 
     // The badge-name cache is read-only. Without a subscriber it loads even in a drill without making requests.

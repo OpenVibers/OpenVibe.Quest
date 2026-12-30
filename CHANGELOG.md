@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cost next to nothing while nobody is there: the search and achievement outbox checks for unsent rows once a minute instead of every second (each queued row is kicked), the experience, OpenCoins and item retry timers wait twice as long after each pass that settles nothing (up to 15 minutes for experience and an hour for the others, and back to the base wait after a fresh failure), experience is awarded right after the completion instead of by the 30 s timer, and an event that names nobody Quest may credit is answered without a transaction. Idle, locally on PGlite: 63 statements a minute between retry passes became 3, and a backlog that keeps failing is re-sent after 5, 10, 20, 40 and then every 60 minutes instead of every 5.
+
 - Publish first-party completion cards through the transactional SDK outbox; expose hourly achievement groups and embed their shared Community discussion on quest pages. All of it waits for `QUEST_ACHIEVEMENT_CARDS=on` (off by default); the privacy text then says a public event goes out for every completion, and an account deletion drops the person's queued and sent card events.
 
 - Show views on every public quest, series and live app quest card and page through openvibe-shared's view counter (one ref per item, `quest:badge:<badge id>` or `quest:series:<id>`); retired and sandbox app quests and the private quest log carry none.

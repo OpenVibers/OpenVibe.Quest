@@ -1,7 +1,8 @@
 'use strict';
 // The home draws the network's 60 site cards (showcase.network, many screens down) when the reader gets near them
 // (server/render/layout.js FOLD_FIRST, openvibe-shared docs/fold.md). The served HTML is whole: <main> is the fold's root
-// for / only and the network section is its one block; nothing above it is one, and no other page folds. In real Chrome at
+// for / only and the network section is its one block; nothing above it is one, and no other page's <main> folds (the shared
+// footer, since openvibe-shared 4.583.0, is a root and a block of its own on every page, with the shell's head line once). In real Chrome at
 // 390 (touch), 768 and 1280: the block is folded at the load and its insides are not styled; a hard swipe to the bottom
 // shows it folded in two frames at most; the page shifts no more than the same page unfolded as it loads, never scrolls
 // sideways, keeps the block's place for the next visit, and is not folded on a reload. A jump to a #section inside the
@@ -47,7 +48,12 @@ const frame = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFr
     // The served HTML: the root on <main> for / only, the network section its one block, everything still there.
     assert.ok(FOLD_FIRST, 'the pinned openvibe-shared has ov-fold-first.js');
     assert.match(html, /<main id="main" class="page" data-ov-fold-root="\/">/, 'the home names <main> its fold root, for / only');
-    assert.equal((html.match(/data-ov-fold="/g) || []).length, 1, 'one block');
+    const blocks = (page) => (page.match(/data-ov-fold="[^"]*"/g) || []).map((m) => m.slice(14, -1));
+    const inMain = (page) => page.slice(page.indexOf('<main'), page.indexOf('</main>'));
+    assert.deepEqual(blocks(inMain(html)), ['network'], 'one block in <main>');
+    assert.deepEqual(blocks(html), ['network', 'ov-footer'], 'the only other block is the shared footer');
+    const ownRoot = /<footer id="ov-footer"[^>]* data-ov-fold-root data-ov-fold="ov-footer">/;
+    assert.match(html, ownRoot, 'the footer is a root of its own');
     assert.match(html, /<section data-ov-fold="network" class="sc-sec sc-network sc-onenet"/, 'the block is the network section');
     const above = html.slice(html.indexOf('<main'), html.indexOf('data-ov-fold="network"'));
     for (const part of ['class="q-daily"', 'class="sc-hero', 'id="the-quests"', 'id="how-it-works"', 'id="questions"']) assert.ok(above.includes(part), `${part} is above the block, never folded`);
@@ -55,8 +61,12 @@ const frame = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFr
     const line = `<script src="${FOLD_FIRST}"></script>`;
     const head = html.slice(0, html.indexOf('</head>'));
     assert.ok(head.includes(line) && head.indexOf(line) > head.lastIndexOf('rel="stylesheet"'), 'the head line comes after the stylesheets, in <head>, not deferred');
+    assert.equal(html.split(line).length - 1, 1, 'the head line once (the shell\'s), not again from the layout');
     assert.ok(html.includes("addEventListener('ov:boost:load', function () { if (window.OVFold) OVFold.openAll(); })"), 'a Boost move opens what is folded');
-    assert.ok(!other.includes('ov-fold-first') && !other.includes('data-ov-fold'), 'another page neither folds nor loads the part');
+    assert.ok(!inMain(other).includes('data-ov-fold') && !/<main[^>]*data-ov-fold-root/.test(other), 'another page\'s <main> is no root and holds no block');
+    assert.deepEqual(blocks(other), ['ov-footer'], 'another page folds only the shared footer');
+    assert.match(other, ownRoot, 'another page\'s footer is a root of its own');
+    assert.equal(other.split(line).length - 1, 1, 'another page loads the part once, from the shell');
     if (process.env.OV_SKIP_BROWSER === '1' || !h.findChrome()) {
         if (process.env.OV_REQUIRE_BROWSER === '1') throw new Error('home-fold-chrome requires Chrome');
         say('home-fold-chrome: browser part skipped (no Chrome)');

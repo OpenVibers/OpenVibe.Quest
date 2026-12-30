@@ -132,8 +132,9 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('ov:boost:load', function () { if (window.OVFold) OVFold.openAll(); });
 </script>`,
     });
-    // The fold's head line goes last in <head>, after every stylesheet the shell adds (theme-season, the display styles).
-    return fold ? doc.replace('</head>\n<body', `<script src="${esc(FOLD_FIRST)}"></script>\n</head>\n<body`) : doc;
+    // The fold's head line is the shell's own since openvibe-shared 4.583.0 (on every page, after the stylesheets, for
+    // the footer's block): a second copy here was one more blocking request on the home that did nothing.
+    return doc;
 }
 
 function render(v) { return require('./html').render(v); }

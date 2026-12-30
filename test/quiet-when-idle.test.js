@@ -56,6 +56,29 @@ function fakeTimers() {
         timer.stop();
     });
 
+    await check('an experience retry pass that skips rows (an app quest, a person Network no longer knows) keeps the base wait', async () => {
+        // 60 owed rows Network is never asked about: one pass takes 50 out of pending, the next pass the other 10.
+        const pending = new Map();
+        for (let i = 0; i < 60; i++) pending.set(`qcp_app${i}`, { id: `qcp_app${i}`, subject: 'usr_01JAB2C3D4E5F6G7H8J9K0MNP1', quest_id: 'app-custom' });
+        const db = {
+            exec: async (_sql, [id]) => { pending.delete(id); },
+            many: async () => [...pending.values()].slice(0, 50),
+        };
+        const levels = require('../server/quests/levels').createLevels({ config: { networkInternalUrl: 'https://network.example', oauth: { clientId: 'quest', clientSecret: 'test-only' } }, s: { db }, fetchImpl: async () => { throw new Error('no request expected'); } });
+        const armed = [];
+        const realSetTimeout = globalThis.setTimeout;
+        globalThis.setTimeout = (fn, ms) => { const h = { fn, ms, live: true, unref() {} }; armed.push(h); return h; };
+        try { levels.start(); } finally { globalThis.setTimeout = realSetTimeout; }
+        const fire = async () => { const h = armed[armed.length - 1]; h.live = false; await h.fn(); return armed[armed.length - 1].ms; };
+        assert.strictEqual(armed[0].ms, 30_000);
+        assert.strictEqual(await fire(), 30_000, '50 rows skipped: the 10 behind them come at the base wait');
+        assert.strictEqual(pending.size, 10);
+        assert.strictEqual(await fire(), 30_000, '10 more skipped');
+        assert.strictEqual(pending.size, 0);
+        assert.strictEqual(await fire(), 60_000, 'nothing owed: now it waits longer');
+        levels.stop();
+    });
+
     // The service on a temp database, as production runs it: Events and a client secret set, so the outbox relay runs.
     const awarded = [];
     const realFetch = globalThis.fetch;

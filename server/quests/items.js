@@ -21,11 +21,14 @@
 const { serviceAuth } = require('openvibe-contracts');
 const store = require('./store');
 const catalog = require('./catalog');
+const { startRetryTimer } = require('./retry-timer');
 
 const AUDIENCE = 'openvibe.inventory';
 const SCOPES = 'inventory.item.grant';
 const TIMEOUT_MS = 5000;
 const DEFS_TTL_MS = 60 * 60 * 1000;
+// The retry timer waits QUEST_ITEMS_RETRY_MS after a failure, twice as long after each pass that grants nothing.
+const RETRY_MAX_MS = 60 * 60_000;
 
 function createItems({ config, s, fetchImpl = globalThis.fetch, log = console, now = () => Date.now() }) {
     const enabled = config.items.mode === 'on';
@@ -84,7 +87,7 @@ function createItems({ config, s, fetchImpl = globalThis.fetch, log = console, n
     }
 
     /** Decide one completion's item now: grant it, or record the failure for the retry timer. Never throws. */
-    async function settle(completion) {
+    async function settle(completion, { retry = false } = {}) {
         if (!enabled || !completion) return null;
         const quest = catalog.byId(completion.quest_id);
         if (!quest || !quest.reward.item) return null;
@@ -98,6 +101,7 @@ function createItems({ config, s, fetchImpl = globalThis.fetch, log = console, n
             stats.failed++;
             const message = String((err && err.message) || err).slice(0, 200);
             log.warn(`[Items] ${completion.id} (${completion.quest_id}) not granted: ${message}`);
+            if (!retry && timer) timer.reset();
             return store.setItem(s.db, completion.id, { state: 'failed', error: message, attempts: 1 });
         }
     }
@@ -108,7 +112,7 @@ function createItems({ config, s, fetchImpl = globalThis.fetch, log = console, n
         const rows = await store.owedItems(s.db, rewarded, limit);
         const out = { tried: rows.length, granted: 0, failed: 0 };
         for (const row of rows) {
-            const after = await settle(row);
+            const after = await settle(row, { retry: true });
             if (after && after.item_state === 'granted') out.granted++; else if (after) out.failed++;
         }
         if (rows.length) log.log(`[Items] retried ${rows.length}: ${out.granted} granted, ${out.failed} still failing`);
@@ -117,11 +121,13 @@ function createItems({ config, s, fetchImpl = globalThis.fetch, log = console, n
 
     function start({ intervalMs = config.items.retryMs } = {}) {
         if (!enabled || timer) return null;
-        timer = setInterval(() => { retryPending().catch((err) => log.warn('[Items] retry failed:', err.message)); }, intervalMs);
-        if (timer.unref) timer.unref();
+        timer = startRetryTimer({
+            baseMs: intervalMs, maxMs: Math.max(intervalMs, RETRY_MAX_MS),
+            run: async () => { try { return (await retryPending()).granted; } catch (err) { log.warn('[Items] retry failed:', err.message); return 0; } },
+        });
         return timer;
     }
-    function stop() { if (timer) clearInterval(timer); timer = null; }
+    function stop() { if (timer) timer.stop(); timer = null; }
 
     return { enabled, settle, retryPending, start, stop, grant, status: () => ({ enabled, ...stats }) };
 }

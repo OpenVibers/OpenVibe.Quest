@@ -65,7 +65,7 @@ async function run(drill) {
     globalThis.setTimeout = (fn, delay, ...args) => {
         const stack = new Error().stack;
         // Process background timeouts, not HTTP/deadline or PGlite engine alarm timers.
-        const background = /(?:server\/(?:index|events-consumer|search-index|quests\/daily)|openvibe-sdk\/src\/(?:telemetry|outbox|service-outbox|auth\/jwks))\.js:/.test(stack.split('\n').slice(2, 5).join('\n'));
+        const background = /(?:server\/(?:index|events-consumer|search-index|quests\/(?:daily|retry-timer))|openvibe-sdk\/src\/(?:telemetry|outbox|service-outbox|auth\/jwks))\.js:/.test(stack.split('\n').slice(2, 5).join('\n'));
         const timer = realTimeout(() => { timeouts.delete(timer); fn(...args); }, delay);
         if (background) { timeouts.set(timer, { delay, stack }); installed.push({ delay, stack }); }
         return timer;

@@ -35,7 +35,7 @@ const express = require('express');
 const { http, serviceAuth } = require('openvibe-contracts');
 const { parseDelivery, createPgInbox } = require('openvibe-sdk/events');
 const catalog = require('./quests/catalog');
-const { apply } = require('./quests/apply');
+const { apply, personOf } = require('./quests/apply');
 const accountDataLib = require('./identity/account-data');
 
 const CONSUMER = 'quest';
@@ -44,7 +44,7 @@ const CONSUMER = 'quest';
 const TOPICS = Object.freeze([...catalog.EVENT_TYPES, ...accountDataLib.TOPICS]);
 const EVENT_ID_RE = /^evt_[0-9A-HJKMNP-TV-Z]{26}$/;
 
-function createEventsConsumer({ db, s, secrets = [], coins = null, items = null, accountData = null, accountSend = null, appQuests = null, outbox = null, daily = null, now = () => Date.now(), log = console }) {
+function createEventsConsumer({ db, s, secrets = [], coins = null, items = null, levels = null, accountData = null, accountSend = null, appQuests = null, outbox = null, daily = null, now = () => Date.now(), log = console }) {
     const keys = (secrets || []).filter((x) => typeof x === 'string' && x.length >= 32);
     // Receipts (quest_event_inbox) are in migrations/0002_quest.sql.
     const inbox = createPgInbox(db, { table: 'quest_event_inbox', now });
@@ -82,6 +82,10 @@ function createEventsConsumer({ db, s, secrets = [], coins = null, items = null,
         }
 
 
+        // An event that names nobody Quest may credit (a guest, a private room, a service) changes nothing: answered
+        // without a transaction or a receipt, so the busiest topics' anonymous traffic costs no statement.
+        if (!personOf(event)) { stats.ignored++; return res.json({ event_id: event.event_id, duplicate: false, outcome: 'ignored:subject', completed: [] }); }
+
         let outcome;
         try {
             const r = await inbox.once(CONSUMER, event.event_id, async (t) => {
@@ -105,6 +109,11 @@ function createEventsConsumer({ db, s, secrets = [], coins = null, items = null,
         if (coins) for (const completion of outcome.completed) await coins.settle(completion);
         // An item reward the same way (server/quests/items.js): granted in OpenVibe.Inventory after the commit.
         if (items) for (const completion of outcome.completed) await items.settle(completion);
+        // Platform experience (server/quests/levels.js), without holding up the answer: award() never throws, and a
+        // failure stays pending for its retry timer.
+        if (levels) for (const completion of outcome.completed) void levels.award(completion);
+        // An achievement card queued in the transaction goes out now: the outbox relay itself checks once a minute.
+        if (outbox && outcome.completed.length && outbox.kick) outbox.kick().catch(() => {});
         if (daily && outcome.dailySubject) {
             try { await daily.refreshAfterEvent(outcome.dailySubject); } catch (err) { log.warn('[Daily quest] progress refresh failed:', err.message); }
         }

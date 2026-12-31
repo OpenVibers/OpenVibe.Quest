@@ -323,8 +323,11 @@ td[data-label="Event"] code { overflow-wrap: normal; }
 .quest-main > .q-views { margin-left: 8px; font-size: .8rem; font-weight: 600; color: var(--text-muted, #7386a3); vertical-align: middle; white-space: nowrap; }
 p.muted > .q-views { margin-left: .5em; vertical-align: -.1em; white-space: nowrap; }
 
-/* The place the network's folded block takes on a first visit (server/render/layout.js FOLD_FIRST): about its height
-   open, measured 12-29 at 320 to 1440 px; later visits keep the height it really took at that width. */
-[data-ov-fold="network"] { --ov-fold-guess: 2530px; }
-@media (max-width: 1023px) { [data-ov-fold="network"] { --ov-fold-guess: 3000px; } }
-@media (max-width: 640px) { [data-ov-fold="network"] { --ov-fold-guess: 1780px; } }
+/* First visit, 61 sites (12-31). Match grid columns after scrollbars, then phone rails. */
+main[data-ov-fold-root] { container: quest / inline-size; }
+.sc-onenet { --ov-fold-guess: 2620px; }
+@container quest (width < 880px) { .sc-onenet { --ov-fold-guess: 3030px; } }
+@container quest (width < 700px) { .sc-onenet { --ov-fold-guess: 3170px; } }
+@container quest (width < 658px) { .sc-onenet { --ov-fold-guess: 3770px; } }
+@media (max-width: 640px) { .sc-onenet { --ov-fold-guess: 1780px; } }
+@media (max-width: 365px) { .sc-onenet { --ov-fold-guess: 1960px; } }

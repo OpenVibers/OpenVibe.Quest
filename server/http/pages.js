@@ -30,7 +30,8 @@ const wrappableName = (name) => String(name).split('.').flatMap((part, i) => (i 
 const { send } = require('../render/layout');
 const quests = require('../render/quests');
 const icons = require('../render/quest-icons');
-const { nameForBadge, nameForDaily } = require('../quests/glyph-drafts');
+const { nameForBadge } = require('../quests/glyph-drafts');
+const { dayWords, dailyCardOf } = require('../render/daily-card');
 const S = require('../render/short');
 const catalog = require('../quests/catalog');
 const store = require('../quests/store');
@@ -161,36 +162,13 @@ function createPageRoutes(ctx) {
         return html;
     }
 
-    // Today's quest: one card. Its head is the day in words and the quest's own icon; each step is one row to press
-    // (the whole row is the link), with a tick when it is done; the foot says where the person stands and how many
-    // people finished today. The developer's link ("Build a step type") is with the other developer links, in How it
-    // works: it is not a step of today's quest.
-    const dayWords = (iso) => { const d = new Date(`${iso}T12:00:00Z`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }); };
-    // One renderer for the home (where its title is the page's h1) and the catalog (an h2): they were two cards
-    // with different markup, wording and dates for the same quest.
-    function dailyCardOf(req, daily, approvedGlyphs, tag = 'h1') {
-        // A step Quest can no longer count today (server/quests/daily.js) is said so, and is not counted as owed.
-        const skipped = (step) => step.available === false;
-        const stepCount = daily.steps.filter((x) => !skipped(x)).length;
-        const skippedCount = daily.steps.length - stepCount;
-        const doneCount = daily.steps.filter((x) => x.done).length;
-        const finishedToday = Number(daily.finished_today) || 0;
-        return html`<section class="q-daily" aria-labelledby="daily-title">
-<header class="q-daily-head"><span class="q-daily-icon">${icons.glyph('spark', 28, approvedGlyphs.get(nameForDaily(daily.date)))}</span><p class="q-daily-kicker"><b>Today's quest</b><time datetime="${daily.date}">${dayWords(daily.date)}</time></p></header>
-${raw(`<${tag} id="daily-title" class="q-daily-title">`)}${daily.title}${raw(`</${tag}>`)}<p class="q-daily-story">${daily.story}</p>
-<ol class="q-daily-steps">${daily.steps.map((step) => html`<li${step.done ? raw(' class="is-done"') : skipped(step) ? raw(' class="is-skipped"') : ''}><a href="${step.href}"><span class="q-daily-ic">${icons.plain(step.done ? 'check' : skipped(step) ? 'skip' : icons.topic(step.event_type, step.site), 24)}</span><span class="q-daily-t"><b>${step.sentence}</b><small>${step.done ? 'Done · ' : skipped(step) ? 'Skipped: not counted today · ' : ''}${step.site}</small></span><span class="q-daily-go" aria-hidden="true"></span></a></li>`)}</ol>
-<p class="q-daily-foot">${signedIn(req)
-        ? html`<span class="q-daily-bar" role="progressbar" aria-label="Steps done today" aria-valuemin="0" aria-valuemax="${stepCount}" aria-valuenow="${doneCount}" style="--n:${stepCount}">${daily.steps.filter((x) => !skipped(x)).map((x) => html`<i${x.done ? raw(' class="is-on"') : ''}></i>`)}</span><span class="q-daily-done">${stepCount && doneCount >= stepCount ? html`<b>All ${stepCount} done</b> · come back tomorrow` : doneCount ? html`<b>${doneCount} of ${stepCount} done</b> today` : html`<b>0 of ${stepCount} done</b> · start with any step`}${skippedCount ? ` · ${skippedCount} skipped` : ''}</span>${Number(daily.streak) > 1 ? html`<span>${daily.streak}-day streak</span>` : ''}`
-        : html`<a class="ovk-btn ovk-btn--primary" href="/auth/login?next=${encodeURIComponent(req.path || '/')}">Sign in to track it</a>`}${finishedToday ? html`<span class="q-daily-n">${finishedToday.toLocaleString('en-US')} ${finishedToday === 1 ? 'person' : 'people'} finished today</span>` : ''}</p></section>`;
-    }
-
     r.get('/', async (req, res) => {
         const [appList, p, approvedGlyphs] = await Promise.all([ctx.appQuests ? ctx.appQuests.listed(12) : [], pulse(), ctx.glyphs.approved()]);
         const daily = signedIn(req) ? await ctx.daily.progress(req.viewer.subject) : await ctx.daily.publicQuest();
         const past = await s.db.many('SELECT day,title FROM daily_quests WHERE day < $1 ORDER BY day DESC LIMIT 14', [daily.date]);
         // An h2 on the home too (the 11-23 network crawl found two h1s here): the hero's "Earn badges for what you already
         // do on OpenVibe" is the page's one h1, what a search result should say about the site.
-        const dailyCard = dailyCardOf(req, daily, approvedGlyphs, 'h2');
+        const dailyCard = dailyCardOf(daily, approvedGlyphs, { tag: 'h2', homeViews: true, signedIn: signedIn(req), path: req.path });
         // Earlier days, as a counted fold. A row is the day and the quest's name; it links nowhere (the only address a
         // past day has is its JSON, which is for programs, and is listed on How it works).
         const pastFold = past.length ? html`<details class="q-daily-past"><summary><span>Earlier daily quests</span><span class="q-daily-past-n">${past.length}</span></summary><ul>${past.map((x) => html`<li><time datetime="${x.day}">${dayWords(x.day)}</time><span>${x.title}</span></li>`)}</ul></details>` : '';
@@ -319,7 +297,7 @@ ${raw(showcase.cta({
             localStyles: ['css/quest-visual.css'],
             body: html`<h1>${one ? html`Quests on ${one.name}` : 'All quests'}</h1>
 <p class="lede">${one ? html`${count(one)} quest${count(one) === 1 ? '' : 's'} on <a href="https://${one.site}">${one.name}</a>${one.what ? html`, ${one.what}` : ''}.` : html`${total} quests on ${siteCount} OpenVibe sites, grouped by the site whose events each one counts.`} Each pays a badge; how many people hold it is a count, never who.</p>
-${daily ? dailyCardOf(req, daily, approvedGlyphs, 'h2') : ''}
+${daily ? dailyCardOf(daily, approvedGlyphs, { tag: 'h2', signedIn: signedIn(req), path: req.path }) : ''}
 ${raw(kit.tabs({ base: '/quests', param: 'site', label: 'Quests by site', active, items: [{ key: 'all', label: 'All', count: total, href: '/quests' }, ...groups.map((g) => ({ key: siteKey(g.site), label: quests.shortSite(g.site), count: count(g) }))] }))}
 ${quests.list(shown, { ...coinsUi, counts: p.byQuest, seen: mine ? seen : null, completed: mine ? completed : null })}
 ${appList.length ? html`<section class="site-group" id="app-quests" aria-labelledby="app-quests-h"><h2 id="app-quests-h">Made by apps</h2>

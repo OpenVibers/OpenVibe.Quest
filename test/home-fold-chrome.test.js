@@ -86,7 +86,7 @@ const frame = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFr
     try {
         // First visit: no stored height to mask a stale guess when Shared changes its site list.
         // Measure the actual folded and open section on either side of each grid change.
-        const widths = [320, 360, 390, 640, 641, 689, 690, 699, 700, 741, 742, 768, 921, 922, 1280];
+        const widths = [320, 351, 352, 360, 390, 640, 641, 689, 690, 699, 700, 741, 742, 768, 921, 922, 1280];
         for (const theme of ['abyss', 'paper']) {
             const p = await h.openPage(b, await b.newContext(), { width: 390, height: 844, block: ['https://*'] });
             try {

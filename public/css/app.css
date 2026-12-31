@@ -330,4 +330,4 @@ main[data-ov-fold-root] { container: quest / inline-size; }
 @container quest (width < 700px) { .sc-onenet { --ov-fold-guess: 3170px; } }
 @container quest (width < 658px) { .sc-onenet { --ov-fold-guess: 3770px; } }
 @media (max-width: 640px) { .sc-onenet { --ov-fold-guess: 1780px; } }
-@media (max-width: 365px) { .sc-onenet { --ov-fold-guess: 1960px; } }
+@media (max-width: 351px) { .sc-onenet { --ov-fold-guess: 1900px; } }

@@ -1,5 +1,5 @@
 'use strict';
-// The home draws the network's 60 site cards (showcase.network, many screens down) when the reader gets near them
+// The home draws the network's site cards (showcase.network, many screens down) when the reader gets near them
 // (server/render/layout.js FOLD_FIRST, openvibe-shared docs/fold.md). The served HTML is whole: <main> is the fold's root
 // for / only and the network section is its one block; nothing above it is one, and no other page's <main> folds (the shared
 // footer, since openvibe-shared 4.583.0, is a root and a block of its own on every page, with the shell's head line once). In real Chrome at
@@ -84,6 +84,32 @@ const frame = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFr
     const url = (s, rest = '') => `http://127.0.0.1:${s.address().port}/${rest}`;
     const b = await h.launch({ tmpDir: process.env.TMPDIR });
     try {
+        // First visit: no stored height to mask a stale guess when Shared changes its site list.
+        // Measure the actual folded and open section on either side of each grid change.
+        const widths = [320, 351, 352, 360, 390, 640, 641, 689, 690, 699, 700, 741, 742, 768, 921, 922, 1280];
+        for (const theme of ['abyss', 'paper']) {
+            const p = await h.openPage(b, await b.newContext(), { width: 390, height: 844, block: ['https://*'] });
+            try {
+                await p.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('ov_theme', JSON.stringify({id:'${theme}'}))` });
+                await p.goto(url(folded), { maxMs: 20000 });
+                const heights = async (open) => {
+                    const out = [];
+                    for (const width of widths) {
+                        await p.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
+                        await p.evaluate(frame);
+                        const s = await p.evaluate(STATE);
+                        assert.equal(s.open, open, `${theme} ${width}: expected open=${open}`);
+                        out.push(Math.round(s.bottom - s.top));
+                    }
+                    return out;
+                };
+                const guess = await heights(false);
+                await p.evaluate('OVFold.openAll(); document.fonts.ready.then(() => true)');
+                const actual = await heights(true);
+                widths.forEach((width, i) => assert.ok(Math.abs(guess[i] - actual[i]) <= 120,
+                    `${theme} ${width}: first visit reserves ${guess[i]} px, network needs ${actual[i]} px`));
+            } finally { await p.close(); }
+        }
         for (const width of [390, 768, 1280]) {
             const where = `${width}px`, height = width < 700 ? 844 : 900;
             const tab = async () => {

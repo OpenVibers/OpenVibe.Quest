@@ -27,7 +27,7 @@ const { html, raw, table } = require('../render/html');
 // A site's name may break after a dot ("OpenVibe." / "Network"): unbroken, a progress card's chip set its minimum width
 // past a 320 px screen (12-16, UI note #1435).
 const wrappableName = (name) => String(name).split('.').flatMap((part, i) => (i ? [raw('.<wbr>'), part] : [part]));
-const { send } = require('../render/layout');
+const { send, mustReplace } = require('../render/layout');
 const quests = require('../render/quests');
 const icons = require('../render/quest-icons');
 const { nameForBadge, nameForDaily } = require('../quests/glyph-drafts');
@@ -267,7 +267,7 @@ ${fold({ id: 'sites-followed', title: 'The sites Quest follows', meta: `${follow
 </section>
 <section class="sc-sec q-folds" id="questions" aria-labelledby="questions-h"><h2 id="questions-h">Questions</h2>
 ${FAQ.map((f) => fold({ title: f.q, body: html`<p>${f.a}</p>` }))}</section>
-${raw(showcase.network({ service: 'quest' }).replace(/^<section /, '<section data-ov-fold="network" '))}
+${raw(mustReplace(showcase.network({ service: 'quest' }), /^<section /, '<section data-ov-fold="network" ', 'the opening <section of the home\'s network section (openvibe-shared/showcase)'))}
 ${raw(showcase.cta({
                 title: signedIn(req) ? 'Your quest log is waiting' : 'Start your quest log',
                 text: signedIn(req) ? 'Your progress, your badges, and what each quest still needs.' : 'Sign in with OpenVibe and the sites you already use start counting.',

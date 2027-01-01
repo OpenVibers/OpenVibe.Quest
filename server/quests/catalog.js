@@ -305,7 +305,7 @@ const QUESTS = Object.freeze([
         site: 'openvibe.live',
         series: 'live-setup',
         title: 'Mirror to another platform',
-        why: 'One stream on Twitch, YouTube, Kick, RobotStreamer or any RTMP server at the same time.',
+        why: 'One stream on Twitch, YouTube, Kick or any RTMP server at the same time.',
         steps: [{ event_type: 'live.setup.task_completed', match: { task: 'restream' }, count: 1, label: 'Mirror to another platform on OpenVibe.Live' }],
         reward: { badge: { id: 'live-setup-restreamer', name: 'Restreamer' }, coins: 10 },
         repeatable: false,

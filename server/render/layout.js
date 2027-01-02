@@ -48,6 +48,22 @@ const asset = (rel) => `/${rel}?v=${assetVersion(rel)}`;
 // crawlers and readers without scripts. A Shared without the part folds nothing.
 const FOLD_FIRST = (() => { try { require.resolve('openvibe-shared/ov-fold-first'); return ovServe.url('ov-fold-first.js'); } catch { return ''; } })();
 
+// A hook into what openvibe-shared prints is a replace on its output, and a replace that finds nothing says nothing: the
+// fold simply stopped applying and a slow phone paid for the network's 60 site cards again with no signal anywhere. These
+// two refuse that. `find` is a string or a RegExp; when the text does not hold it, the error names the mark, so a Shared
+// release with a new shape fails at the hook instead of leaving a slower page nobody measured.
+function mustFind(text, find, what) {
+    const s = String(text);
+    if (!(typeof find === 'string' ? s.includes(find) : s.search(find) >= 0)) {
+        throw new Error(`fold hook: ${what} is not in what openvibe-shared printed; the fold would stop applying silently, so update this hook to the new shape`);
+    }
+    return s;
+}
+/** mustFind, then the replace: the text with `find` replaced by `replacement`. */
+function mustReplace(text, find, replacement, what) {
+    return mustFind(text, find, what).replace(find, replacement);
+}
+
 // The deployed release (app.js sets it from openvibe-shared/release): openvibe-shared/boost swaps a page in place only
 // between pages of the same release, and does a normal load across a deploy.
 let RELEASE = 'dev';
@@ -133,7 +149,9 @@ document.addEventListener('ov:boost:load', function () { if (window.OVFold) OVFo
 </script>`,
     });
     // The fold's head line is the shell's own since openvibe-shared 4.583.0 (on every page, after the stylesheets, for
-    // the footer's block): a second copy here was one more blocking request on the home that did nothing.
+    // the footer's block): a second copy here was one more blocking request on the home that did nothing. A page that asks
+    // to fold says so when the shell stops printing that line in <head>, rather than losing the fold with no signal.
+    if (fold) mustFind(doc.slice(0, doc.indexOf('</head>')), `<script src="${FOLD_FIRST}"></script>`, 'the fold\'s head line in <head> (openvibe-shared/shell)');
     return doc;
 }
 
@@ -153,4 +171,4 @@ function send(res, status, o) {
     res.status(status).type('html').send(renderPage(o));
 }
 
-module.exports = { FOLD_FIRST, renderPage, send, asset, assetVersion, setRelease, SITE_NAME, NETWORK_URL, NAV, raw, html };
+module.exports = { FOLD_FIRST, renderPage, send, asset, assetVersion, setRelease, mustReplace, SITE_NAME, NETWORK_URL, NAV, raw, html };

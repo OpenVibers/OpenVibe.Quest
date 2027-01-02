@@ -208,7 +208,8 @@ progress::-moz-progress-bar { background: var(--accent, #788fff); border-radius:
 
 /* One shared daily quest, before the catalog: a card. Head (the quest's icon, "Today's quest", the day in words),
    the title, the steps as rows to press, and a foot (where you stand, how many people finished today). */
-.q-daily { margin: 12px 0 18px; padding: clamp(16px, 3.4vw, 30px); border: 1px solid var(--border, #1f2d47); border-radius: 20px;
+/* Above the glow of the heading after it (its ::before starts 60px higher), so the card keeps its own ground to the last line. */
+.q-daily { position: relative; z-index: 1; margin: 12px 0 18px; padding: clamp(16px, 3.4vw, 30px); border: 1px solid var(--border, #1f2d47); border-radius: 20px;
     background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent, #678cff) 16%, transparent), transparent 60%), var(--bg-card, #131c2e); }
 .q-daily-head { display: flex; align-items: center; gap: 12px; }
 .q-daily-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--accent-light, #8ab8ff); background: color-mix(in srgb, var(--accent, #678cff) 18%, transparent); }
